@@ -270,7 +270,7 @@ export const apiProvider: Provider = {
 
   async readFaq() {
     try {
-      return await readRange(`'${FAQ_TAB_TITLE}'!A1:M2000`);
+      return await readRange(`'${FAQ_TAB_TITLE}'!A1:M`);
     } catch {
       return [];
     }
@@ -278,7 +278,7 @@ export const apiProvider: Provider = {
 
   async readFaqImages() {
     try {
-      return await readRange(`'${FAQ_IMAGES_TAB_TITLE}'!A1:D2000`);
+      return await readRange(`'${FAQ_IMAGES_TAB_TITLE}'!A1:D`);
     } catch {
       return [];
     }
