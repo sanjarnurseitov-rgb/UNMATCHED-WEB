@@ -7,6 +7,7 @@ const NAV = [
   { href: '/', label: 'Дашборд' },
   { href: '/matchups', label: 'Матчапы' },
   { href: '/history', label: 'История' },
+  { href: '/faq', label: 'FAQ' },
 ];
 
 export function AppNav() {

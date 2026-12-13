@@ -7,7 +7,7 @@
  * The app is read-only: nothing here ever writes back to the spreadsheet.
  */
 import { parseCurated1v1, parseCurated2v2, parseMatchesSheet } from './parse';
-import { buildAppData, type ImageIndex } from './stats';
+import { buildAppData, buildReference, type ImageIndex } from './stats';
 import { identityKey, mapKey } from './normalize';
 import {
   getProvider,
@@ -20,7 +20,7 @@ import {
   spreadsheetId,
   type Provider,
 } from './sheets';
-import type { AppData } from './types';
+import type { AppData, HeroEntry } from './types';
 
 export type { ImageIndex };
 
@@ -204,6 +204,26 @@ export async function loadAppData(): Promise<AppData> {
     rejected,
     curated,
   );
+}
+
+/**
+ * The hero reference without the statistics.
+ *
+ * The FAQ page only needs the list of heroes with their portraits and their
+ * official/custom classification, so the much heavier statistics are not
+ * computed for it. The sheet reads are the same cached ones the dashboard
+ * uses, so no extra request is made.
+ */
+export async function loadHeroReference(): Promise<HeroEntry[]> {
+  const [listRows, imageRows, matchRows] = await Promise.all([
+    readListsCached(),
+    readImagesCached(),
+    readMatchesCached(),
+  ]);
+
+  const images = indexImages(imageRows);
+  const { matches } = parseMatchesSheet(matchRows);
+  return buildReference(listRows, matches, images).heroes;
 }
 
 export function currentSource(): ReturnType<typeof selectedSource> {

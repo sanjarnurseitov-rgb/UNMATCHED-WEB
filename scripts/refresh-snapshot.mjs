@@ -59,6 +59,18 @@ function parseCsv(text) {
   return rows;
 }
 
+/**
+ * A tab that does not exist must not break the snapshot — the FAQ is optional.
+ */
+async function fetchOptionalTab(sheet, range) {
+  try {
+    return await fetchTab(sheet, range);
+  } catch (error) {
+    console.warn('  (optional tab skipped:', sheet, '-', error.message + ')');
+    return [];
+  }
+}
+
 const matches = await fetchTab('Ответы на форму (3)', 'A1:V1200');
 const lists = await fetchTab('PlayerList', 'A1:L400');
 const images = await fetchTab('IMAGES', 'A1:Z400');
@@ -66,8 +78,10 @@ const curated = {
   oneVsOne: await fetchTab('Матчи 1 на 1', 'A1:Z1200'),
   twoVsTwo: await fetchTab('Матчи 2 на 2', 'A1:Z1200'),
 };
+const faq = await fetchOptionalTab('FAQ', 'A1:M2000');
+const faqImages = await fetchOptionalTab('FAQ_IMAGES', 'A1:D2000');
 
-const snapshot = { matches, lists, images, curated };
+const snapshot = { matches, lists, images, curated, faq, faqImages };
 writeFileSync(
   new URL('../src/lib/snapshot.json', import.meta.url),
   `${JSON.stringify(snapshot)}\n`,
@@ -80,3 +94,4 @@ console.log('  images :', images.length, 'rows,', Math.max(...images.map((r) => 
 console.log('  header :', JSON.stringify(matches[0].slice(0, 8)));
 console.log('  img hdr:', JSON.stringify(images[0]));
 console.log('  curated:', curated.oneVsOne.length, 'rows 1v1 |', curated.twoVsTwo.length, 'rows 2v2');
+console.log('  faq    :', faq.length, 'rows |', faqImages.length, 'image rows');

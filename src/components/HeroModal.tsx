@@ -1,12 +1,14 @@
 'use client';
 
 import { useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { identityKey, isPlaceholder, pickDisplayName } from '@/lib/normalize';
 import { seatWon, winningSeats } from '@/lib/results';
 import type { HeroProfile, HeroTier, Match } from '@/lib/types';
 import { Avatar, Chip, MiniStat, WinRateBar, formatPct } from './ui';
 import { HeroAvatar } from './hero-context';
 import { PlayerAvatar, PlayerLink } from './player-context';
+import { useFaqCounts } from './useFaqCounts';
 
 /*
  * The context and the avatar live in ./hero-context so that the player modal
@@ -45,6 +47,9 @@ export function HeroModal({
   onClose: () => void;
 }) {
   const tier = TIER_STYLE[profile.tier];
+  const router = useRouter();
+  const faqCounts = useFaqCounts();
+  const faqCount = faqCounts.get(identityKey(profile.name)) ?? 0;
 
   return (
     <>
@@ -113,6 +118,22 @@ export function HeroModal({
                 </p>
               </div>
             </div>
+          </div>
+
+          {/* A shortcut into the FAQ of this hero. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-ghost px-3 py-1.5 text-xs"
+              onClick={() => router.push('/faq?hero=' + encodeURIComponent(profile.name))}
+            >
+              FAQ и разъяснения
+            </button>
+            {faqCount > 0 ? (
+              <span className="text-xs text-parch-500">
+                {faqCount} разъяснений на этом герое
+              </span>
+            ) : null}
           </div>
 
           {/*

@@ -12,6 +12,7 @@
  */
 import { google, type sheets_v4 } from 'googleapis';
 import { parseCsv } from './csv';
+import { FAQ_IMAGES_TAB_TITLE, FAQ_TAB_TITLE } from './faq';
 
 export const DEFAULT_SPREADSHEET_ID = '15IJy050me3WkkI2vYf10tMhCFCKF0dglRY_HaBF96vQ';
 export const DEFAULT_MATCHES_GID = '760832699';
@@ -52,6 +53,13 @@ export interface Provider {
    * array when the tab is unavailable — the check is optional, never fatal.
    */
   readCuratedMatches(): Promise<{ oneVsOne: string[][]; twoVsTwo: string[][] }>;
+  /**
+   * Clarifications of the FAQ. Returns an empty array when the tab is
+   * missing — the FAQ is optional and must never break the statistics.
+   */
+  readFaq(): Promise<string[][]>;
+  /** Images of the FAQ clarifications. Empty when the tab is missing. */
+  readFaqImages(): Promise<string[][]>;
 }
 
 // ---------------------------------------------------------------------------
@@ -197,6 +205,23 @@ export const publicProvider: Provider = {
       return empty;
     }
   },
+
+  async readFaq() {
+    try {
+      return await fetchPublicCsvByTabName(FAQ_TAB_TITLE, 'A1:M2000');
+    } catch {
+      // A missing FAQ tab is not an error — the page simply has no entries.
+      return [];
+    }
+  },
+
+  async readFaqImages() {
+    try {
+      return await fetchPublicCsvByTabName(FAQ_IMAGES_TAB_TITLE, 'A1:D2000');
+    } catch {
+      return [];
+    }
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -242,6 +267,22 @@ export const apiProvider: Provider = {
       return empty;
     }
   },
+
+  async readFaq() {
+    try {
+      return await readRange(`'${FAQ_TAB_TITLE}'!A1:M2000`);
+    } catch {
+      return [];
+    }
+  },
+
+  async readFaqImages() {
+    try {
+      return await readRange(`'${FAQ_IMAGES_TAB_TITLE}'!A1:D2000`);
+    } catch {
+      return [];
+    }
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -254,6 +295,10 @@ interface Snapshot {
   images?: string[][];
   /** Curated per-mode sheets, used for the aggregation cross-check. */
   curated?: { oneVsOne: string[][]; twoVsTwo: string[][] };
+  /** Rows of the FAQ tab, when the snapshot was taken with it present. */
+  faq?: string[][];
+  /** Rows of the FAQ_IMAGES tab, when the snapshot was taken with it present. */
+  faqImages?: string[][];
 }
 
 async function loadSnapshot(): Promise<Snapshot> {
@@ -274,6 +319,12 @@ export const snapshotProvider: Provider = {
   },
   async readCuratedMatches() {
     return (await loadSnapshot()).curated ?? { oneVsOne: [], twoVsTwo: [] };
+  },
+  async readFaq() {
+    return (await loadSnapshot()).faq ?? [];
+  },
+  async readFaqImages() {
+    return (await loadSnapshot()).faqImages ?? [];
   },
 };
 
@@ -329,4 +380,17 @@ export function readCuratedMatchesCached(): Promise<{
   twoVsTwo: string[][];
 }> {
   return cached('curated', () => getProvider().readCuratedMatches());
+}
+
+/**
+ * Rows of the FAQ tab. Cached like the other reads and optional: a missing
+ * tab yields an empty array instead of an error.
+ */
+export function readFaqCached(): Promise<string[][]> {
+  return cached('faq', () => getProvider().readFaq());
+}
+
+/** Rows of the FAQ_IMAGES tab — empty when the tab is missing. */
+export function readFaqImagesCached(): Promise<string[][]> {
+  return cached('faqImages', () => getProvider().readFaqImages());
 }
