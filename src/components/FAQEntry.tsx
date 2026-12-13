@@ -83,7 +83,7 @@ export function FAQEntryCard({
           : 'border-white/5 hover:bg-white/[0.06]'
       }`}
     >
-      <h3 className="m-0">
+      <h3 className="m-0 min-w-0 max-w-full sm:max-w-[560px]">
         <button
           type="button"
           onClick={toggle}
@@ -160,13 +160,13 @@ export function FAQEntryCard({
           {entry.images.length ? (
             <div className="mt-4">
               <p className="stat-label">Изображения</p>
-              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-2 flex flex-wrap items-start gap-4">
                 {entry.images.map((image, index) => (
-                  <figure key={image.url + index} className="m-0">
+                  <figure key={image.url + index} className="m-0 min-w-0 max-w-full sm:max-w-[560px]">
                     <button
                       type="button"
                       onClick={() => setViewerIndex(index)}
-                      className="block w-full overflow-hidden rounded-lg border border-ink-600 bg-ink-950/60 transition-colors hover:border-gold-500/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+                      className="block w-fit max-w-full overflow-hidden rounded-lg border border-ink-600 bg-transparent transition-colors hover:border-gold-500/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
                       aria-label={'Открыть изображение: ' + (image.caption ?? 'без подписи')}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -174,7 +174,7 @@ export function FAQEntryCard({
                         src={image.url}
                         alt={image.caption ?? 'Изображение к разъяснению'}
                         loading="lazy"
-                        className="max-h-64 w-full object-contain"
+                        className="block h-auto w-auto max-h-[420px] max-w-full object-contain"
                       />
                     </button>
                     {image.caption ? (
