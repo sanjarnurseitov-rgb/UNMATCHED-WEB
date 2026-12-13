@@ -271,8 +271,8 @@ export const apiProvider: Provider = {
   async readFaq() {
     try {
       return await readRange(`'${FAQ_TAB_TITLE}'!A1:M`);
-    } catch {
-      return [];
+    } catch (error) {
+      throw new Error(error instanceof Error ? error.message : "FAQ read failed");
     }
   },
 
