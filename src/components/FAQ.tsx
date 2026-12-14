@@ -25,6 +25,7 @@ import {
 import { identityKey } from '@/lib/normalize';
 import type { FaqEntry, FaqMode, FaqPayload, FaqSort, FaqStatus } from '@/lib/faq-types';
 import { Avatar, Chip } from './ui';
+import { FaqReferences, findFaqNumber } from './Markdown';
 import { FAQEntryCard } from './FAQEntry';
 import { FAQHeroSelector } from './FAQHeroSelector';
 
@@ -110,6 +111,8 @@ export function FAQ({
     if (!initial.id) return;
     const entry = index.byId.get(initial.id);
     if (!entry) return;
+    // Give direct links a single result even when the question is beyond page one.
+    setFilters({ ...emptyFaqFilters(), query: entry.id });
     setOpenId(entry.id);
     setView('all');
     const timer = window.setTimeout(() => {
@@ -151,7 +154,9 @@ export function FAQ({
   /* ------------------------------------------------------------------ */
   const filtered = useMemo(() => filterFaqEntries(index, filters), [index, filters]);
 
+  const exactEntry = findFaqNumber(index.byId, filters.query);
   const list = useMemo(() => {
+    if (exactEntry) return [exactEntry];
     if (view === 'general') {
       return faqGeneralEntries(index).filter((entry) =>
         filterFaqEntries({ ...index, entries: faqGeneralEntries(index) }, filters).includes(entry),
@@ -178,7 +183,7 @@ export function FAQ({
         });
     }
     return filtered;
-  }, [view, filters, index, heroKey, opponentKey]);
+  }, [view, filters, index, heroKey, opponentKey, exactEntry]);
 
   /* ------------------------------------------------------------------ */
   /* Handlers                                                             */
@@ -285,6 +290,7 @@ export function FAQ({
             key={item.id}
             type="button"
             onClick={() => {
+              if (exactEntry) setFilters((current) => ({ ...current, query: '' }));
               setView(item.id);
               setOpenId(null);
               if (item.id !== 'interactions') setOpponentKey(null);
@@ -308,10 +314,13 @@ export function FAQ({
             <input
               type="search"
               value={filters.query}
-              onChange={(event) =>
-                setFilters((current) => ({ ...current, query: event.target.value }))
-              }
-              placeholder="Вопрос, ответ, герой, карта…"
+              onChange={(event) => {
+                const query = event.target.value;
+                const found = findFaqNumber(index.byId, query);
+                if (found || exactEntry) setOpenId(found?.id ?? null);
+                setFilters((current) => ({ ...current, query }));
+              }}
+              placeholder="Вопрос, герой, карта или № FAQ…"
               className="field mt-1"
               aria-label="Поиск по FAQ"
             />
@@ -432,234 +441,241 @@ export function FAQ({
         </div>
       </section>
 
-      {/* Content */}
-      {view === 'heroes' ? (
-        selectedHero && sections ? (
-          <section className="space-y-4">
-            <div className="rounded-xl border border-ink-700 bg-ink-900 p-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <Avatar
-                  name={selectedHero.name}
-                  image={selectedHero.image}
-                  size={56}
-                  rounded="rounded-xl"
-                />
-                <div className="min-w-0 flex-1">
-                  <h2 className="font-[family-name:var(--font-display)] text-lg font-bold text-parch-100">
-                    {selectedHero.name}
-                  </h2>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <Chip tone="gold">{selectedHero.entries} разъяснений</Chip>
-                    {selectedHero.homebrew ? <Chip tone="violet">фан-персонаж</Chip> : null}
+      <FaqReferences entries={index.byId}>
+        {exactEntry ? (
+          <FaqSection title={exactEntry.id} entries={[exactEntry]} openId={openId} setOpenId={setOpenId} />
+        ) : (
+          <>
+            {view === 'heroes' ? (
+              selectedHero && sections ? (
+                <section className="space-y-4">
+                  <div className="rounded-xl border border-ink-700 bg-ink-900 p-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Avatar
+                        name={selectedHero.name}
+                        image={selectedHero.image}
+                        size={56}
+                        rounded="rounded-xl"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <h2 className="font-[family-name:var(--font-display)] text-lg font-bold text-parch-100">
+                          {selectedHero.name}
+                        </h2>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <Chip tone="gold">{selectedHero.entries} разъяснений</Chip>
+                          {selectedHero.homebrew ? <Chip tone="violet">фан-персонаж</Chip> : null}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost px-3 py-1.5 text-xs"
+                        onClick={() => {
+                          setHeroKey(null);
+                          setHeroLabel(null);
+                          setOpenId(null);
+                        }}
+                      >
+                        ← Ко всем героям
+                      </button>
+                    </div>
                   </div>
+
+                  {selectedHero.entries === 0 ? (
+                    <p className="rounded-xl border border-ink-700 bg-ink-900 p-4 text-sm text-parch-400">
+                      Для этого героя пока нет разъяснений.
+                    </p>
+                  ) : (
+                    <>
+                      {sections.own.length ? (
+                        <FaqSection group="rules" title="Правила героя" entries={sections.own} openId={openId} setOpenId={setOpenId} />
+                      ) : null}
+
+                      {sections.cards.length ? (
+                        <FaqSection group="cards" title="Уточнения по картам" entries={sections.cards} openId={openId} setOpenId={setOpenId} />
+                      ) : null}
+
+                      {sections.interactions.length ? (
+                        <FaqSection
+                          group="pairs" title="Взаимодействия с другими героями"
+                          entries={sections.interactions}
+                          openId={openId}
+                          setOpenId={setOpenId}
+                        />
+                      ) : null}
+
+                      <FaqSection
+                        group="recent" title="Недавно обновлённые"
+                        entries={[...sections.own, ...sections.cards, ...sections.interactions]
+                          .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
+                          .slice(0, 5)}
+                        openId={openId}
+                        setOpenId={setOpenId}
+                        compact
+                      />
+                    </>
+                  )}
+                </section>
+              ) : (
+                <section className="rounded-xl border border-ink-700 bg-ink-900 p-4">
+                  <p className="stat-label">Выберите героя</p>
+                  <div className="mt-3">
+                    <FAQHeroSelector
+                      heroes={payload.heroes}
+                      selectedKey={heroKey}
+                      onSelect={selectHero}
+                    />
+                  </div>
+                </section>
+              )
+            ) : null}
+
+            {view === 'interactions' ? (
+              <section className="space-y-4">
+                <div className="grid grid-cols-1 gap-3 rounded-xl border border-ink-700 bg-ink-900 p-4 sm:grid-cols-2">
+                  <label>
+                    <span className="stat-label">Первый герой</span>
+                    <select
+                      value={heroKey ?? ''}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        const key = value ? identityKey(value) : null;
+                        setHeroKey(key);
+                        setHeroLabel(
+                          key ? (payload.heroes.find((hero) => hero.key === key)?.name ?? value) : null,
+                        );
+                        setOpenId(null);
+                      }}
+                      className="field mt-1"
+                    >
+                      <option value="">— выберите героя —</option>
+                      {heroKey && heroLabel && !payload.heroes.some((hero) => hero.key === heroKey) ? (
+                        <option value={heroKey}>{heroLabel}</option>
+                      ) : null}
+                      {payload.heroes.map((hero) => (
+                        <option key={hero.key} value={hero.key}>
+                          {hero.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label>
+                    <span className="stat-label">Второй герой</span>
+                    <select
+                      value={opponentKey ?? ''}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        const key = value ? identityKey(value) : null;
+                        setOpponentKey(key);
+                        setOpponentLabel(
+                          key ? (payload.heroes.find((hero) => hero.key === key)?.name ?? value) : null,
+                        );
+                        setOpenId(null);
+                      }}
+                      className="field mt-1"
+                    >
+                      <option value="">— выберите героя —</option>
+                      {opponentKey && opponentLabel && !payload.heroes.some((hero) => hero.key === opponentKey) ? (
+                        <option value={opponentKey}>{opponentLabel}</option>
+                      ) : null}
+                      {payload.heroes.map((hero) => (
+                        <option key={hero.key} value={hero.key}>
+                          {hero.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost px-3 py-1.5 text-xs"
-                  onClick={() => {
-                    setHeroKey(null);
-                    setHeroLabel(null);
-                    setOpenId(null);
-                  }}
-                >
-                  ← Ко всем героям
-                </button>
-              </div>
-            </div>
 
-            {selectedHero.entries === 0 ? (
-              <p className="rounded-xl border border-ink-700 bg-ink-900 p-4 text-sm text-parch-400">
-                Для этого героя пока нет разъяснений.
-              </p>
-            ) : (
-              <>
-                {sections.own.length ? (
-                  <FaqSection group="rules" title="Правила героя" entries={sections.own} openId={openId} setOpenId={setOpenId} />
+                {heroKey ? (
+                  <div className="rounded-xl border border-ink-700 bg-ink-900 p-4">
+                    <p className="stat-label">
+                      Герои, с которыми у «{heroName(heroKey) ?? ''}» есть взаимодействия
+                    </p>
+                    {sections && sections.opponents.length ? (
+                      <ul className="mt-2 flex flex-wrap gap-2">
+                        {sections.opponents.map((pair) => {
+                          const otherKey = identityKey(pair.b);
+                          const active = otherKey === opponentKey;
+                          return (
+                            <li key={pair.b}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpponentKey(otherKey);
+                                  setOpenId(null);
+                                }}
+                                className={`chip border transition ${
+                                  active
+                                    ? 'border-gold-500/50 bg-gold-500/15 text-gold-300'
+                                    : 'border-ink-600 bg-ink-700/70 text-parch-300 hover:text-parch-100'
+                                }`}
+                              >
+                                {pair.b} · {pair.count}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <p className="mt-2 text-sm text-parch-500">
+                        Для этого героя пока нет описанных взаимодействий.
+                      </p>
+                    )}
+                  </div>
                 ) : null}
 
-                {sections.cards.length ? (
-                  <FaqSection group="cards" title="Уточнения по картам" entries={sections.cards} openId={openId} setOpenId={setOpenId} />
+                {heroKey && opponentKey ? (
+                  list.length ? (
+                    <FaqSection title="Взаимодействия" entries={list} openId={openId} setOpenId={setOpenId} />
+                  ) : (
+                    <p className="rounded-xl border border-ink-700 bg-ink-900 p-4 text-sm text-parch-400">
+                      Для этих героев пока нет описанных взаимодействий.
+                    </p>
+                  )
                 ) : null}
 
-                {sections.interactions.length ? (
+                {heroKey || opponentKey ? (
                   <FaqSection
-                    group="pairs" title="Взаимодействия с другими героями"
-                    entries={sections.interactions}
+                    title="Общие правила выбранных героев"
+                    entries={index.entries.filter(
+                      (entry) =>
+                        entry.heroKeys.length === 1 &&
+                        (entry.heroKeys[0] === heroKey || entry.heroKeys[0] === opponentKey),
+                    )}
                     openId={openId}
                     setOpenId={setOpenId}
                   />
                 ) : null}
+              </section>
+            ) : null}
 
+            {view === 'all' || view === 'general' || view === 'recent' ? (
+              list.length ? (
                 <FaqSection
-                  group="recent" title="Недавно обновлённые"
-                  entries={[...sections.own, ...sections.cards, ...sections.interactions]
-                    .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
-                    .slice(0, 5)}
+                  title={
+                    view === 'general'
+                      ? 'Общие правила'
+                      : view === 'recent'
+                        ? 'Недавно обновлённые'
+                        : 'Все разъяснения'
+                  }
+                  entries={list}
                   openId={openId}
                   setOpenId={setOpenId}
-                  compact
+                  paginate
                 />
-              </>
-            )}
-          </section>
-        ) : (
-          <section className="rounded-xl border border-ink-700 bg-ink-900 p-4">
-            <p className="stat-label">Выберите героя</p>
-            <div className="mt-3">
-              <FAQHeroSelector
-                heroes={payload.heroes}
-                selectedKey={heroKey}
-                onSelect={selectHero}
-              />
-            </div>
-          </section>
-        )
-      ) : null}
-
-      {view === 'interactions' ? (
-        <section className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-ink-700 bg-ink-900 p-4 sm:grid-cols-2">
-            <label>
-              <span className="stat-label">Первый герой</span>
-              <select
-                value={heroKey ?? ''}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  const key = value ? identityKey(value) : null;
-                  setHeroKey(key);
-                  setHeroLabel(
-                    key ? (payload.heroes.find((hero) => hero.key === key)?.name ?? value) : null,
-                  );
-                  setOpenId(null);
-                }}
-                className="field mt-1"
-              >
-                <option value="">— выберите героя —</option>
-                {heroKey && heroLabel && !payload.heroes.some((hero) => hero.key === heroKey) ? (
-                  <option value={heroKey}>{heroLabel}</option>
-                ) : null}
-                {payload.heroes.map((hero) => (
-                  <option key={hero.key} value={hero.key}>
-                    {hero.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              <span className="stat-label">Второй герой</span>
-              <select
-                value={opponentKey ?? ''}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  const key = value ? identityKey(value) : null;
-                  setOpponentKey(key);
-                  setOpponentLabel(
-                    key ? (payload.heroes.find((hero) => hero.key === key)?.name ?? value) : null,
-                  );
-                  setOpenId(null);
-                }}
-                className="field mt-1"
-              >
-                <option value="">— выберите героя —</option>
-                {opponentKey && opponentLabel && !payload.heroes.some((hero) => hero.key === opponentKey) ? (
-                  <option value={opponentKey}>{opponentLabel}</option>
-                ) : null}
-                {payload.heroes.map((hero) => (
-                  <option key={hero.key} value={hero.key}>
-                    {hero.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          {heroKey ? (
-            <div className="rounded-xl border border-ink-700 bg-ink-900 p-4">
-              <p className="stat-label">
-                Герои, с которыми у «{heroName(heroKey) ?? ''}» есть взаимодействия
-              </p>
-              {sections && sections.opponents.length ? (
-                <ul className="mt-2 flex flex-wrap gap-2">
-                  {sections.opponents.map((pair) => {
-                    const otherKey = identityKey(pair.b);
-                    const active = otherKey === opponentKey;
-                    return (
-                      <li key={pair.b}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpponentKey(otherKey);
-                            setOpenId(null);
-                          }}
-                          className={`chip border transition ${
-                            active
-                              ? 'border-gold-500/50 bg-gold-500/15 text-gold-300'
-                              : 'border-ink-600 bg-ink-700/70 text-parch-300 hover:text-parch-100'
-                          }`}
-                        >
-                          {pair.b} · {pair.count}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
               ) : (
-                <p className="mt-2 text-sm text-parch-500">
-                  Для этого героя пока нет описанных взаимодействий.
+                <p className="rounded-xl border border-ink-700 bg-ink-900 p-4 text-sm text-parch-400">
+                  {view === 'general'
+                    ? 'Общих правил пока нет — добавьте строку без героев на вкладке FAQ.'
+                    : 'Ничего не найдено. Попробуйте изменить фильтры или сбросить их.'}
                 </p>
-              )}
-            </div>
-          ) : null}
-
-          {heroKey && opponentKey ? (
-            list.length ? (
-              <FaqSection title="Взаимодействия" entries={list} openId={openId} setOpenId={setOpenId} />
-            ) : (
-              <p className="rounded-xl border border-ink-700 bg-ink-900 p-4 text-sm text-parch-400">
-                Для этих героев пока нет описанных взаимодействий.
-              </p>
-            )
-          ) : null}
-
-          {heroKey || opponentKey ? (
-            <FaqSection
-              title="Общие правила выбранных героев"
-              entries={index.entries.filter(
-                (entry) =>
-                  entry.heroKeys.length === 1 &&
-                  (entry.heroKeys[0] === heroKey || entry.heroKeys[0] === opponentKey),
-              )}
-              openId={openId}
-              setOpenId={setOpenId}
-            />
-          ) : null}
-        </section>
-      ) : null}
-
-      {view === 'all' || view === 'general' || view === 'recent' ? (
-        list.length ? (
-          <FaqSection
-            title={
-              view === 'general'
-                ? 'Общие правила'
-                : view === 'recent'
-                  ? 'Недавно обновлённые'
-                  : 'Все разъяснения'
-            }
-            entries={list}
-            openId={openId}
-            setOpenId={setOpenId}
-            paginate
-          />
-        ) : (
-          <p className="rounded-xl border border-ink-700 bg-ink-900 p-4 text-sm text-parch-400">
-            {view === 'general'
-              ? 'Общих правил пока нет — добавьте строку без героев на вкладке FAQ.'
-              : 'Ничего не найдено. Попробуйте изменить фильтры или сбросить их.'}
-          </p>
-        )
-      ) : null}
+              )
+            ) : null}
+          </>
+        )}
+      </FaqReferences>
     </div>
   );
 }
