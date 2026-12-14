@@ -474,16 +474,16 @@ export function FAQ({
             ) : (
               <>
                 {sections.own.length ? (
-                  <FaqSection title="Правила героя" entries={sections.own} openId={openId} setOpenId={setOpenId} />
+                  <FaqSection group="rules" title="Правила героя" entries={sections.own} openId={openId} setOpenId={setOpenId} />
                 ) : null}
 
                 {sections.cards.length ? (
-                  <FaqSection title="Уточнения по картам" entries={sections.cards} openId={openId} setOpenId={setOpenId} />
+                  <FaqSection group="cards" title="Уточнения по картам" entries={sections.cards} openId={openId} setOpenId={setOpenId} />
                 ) : null}
 
                 {sections.interactions.length ? (
                   <FaqSection
-                    title="Взаимодействия с другими героями"
+                    group="pairs" title="Взаимодействия с другими героями"
                     entries={sections.interactions}
                     openId={openId}
                     setOpenId={setOpenId}
@@ -491,7 +491,7 @@ export function FAQ({
                 ) : null}
 
                 <FaqSection
-                  title="Недавно обновлённые"
+                  group="recent" title="Недавно обновлённые"
                   entries={[...sections.own, ...sections.cards, ...sections.interactions]
                     .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
                     .slice(0, 5)}
@@ -664,8 +664,28 @@ export function FAQ({
   );
 }
 
+const heroGroups = {
+  rules: {
+    color: '#f7d27a',
+    icon: 'M12 3 3 6v6c0 4 4 7 9 10 5-3 9-6 9-10V6L12 3Z M8.5 12l2.3 2.3 4.7-5',
+  },
+  cards: {
+    color: '#87c5ff',
+    icon: 'M9 7h11v14H9z M6 17H4V3h11v1 M14.5 11l2.5 3-2.5 3-2.5-3z',
+  },
+  pairs: {
+    color: '#c2a7ff',
+    icon: 'M3 7h17l-4-4 M21 17H4l4 4 M16 11l4-4 M8 13l-4 4',
+  },
+  recent: {
+    color: '#76dfb7',
+    icon: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0 M12 7v5l4 2',
+  },
+} as const;
+
 /** A titled list of clarifications. */
 function FaqSection({
+  group,
   title,
   entries,
   openId,
@@ -677,6 +697,7 @@ function FaqSection({
   entries: FaqEntry[];
   openId: string | null;
   setOpenId: (id: string | null) => void;
+  group?: keyof typeof heroGroups;
   compact?: boolean;
   paginate?: boolean;
 }) {
@@ -686,8 +707,33 @@ function FaqSection({
   if (!entries.length) return null;
 
   return (
-    <section>
-      <h2 className="panel-title text-sm">{title}</h2>
+    <section className={group && group !== 'rules' ? 'pt-3' : undefined}>
+      {group ? (
+        <h2
+          className="flex items-center gap-2.5 rounded-lg border border-l-4 px-3 py-2.5 sm:gap-3 sm:px-4"
+          style={{
+            color: heroGroups[group].color,
+            borderColor: heroGroups[group].color + '42',
+            borderLeftColor: heroGroups[group].color,
+            background: 'linear-gradient(100deg, ' + heroGroups[group].color + '1f, transparent 80%), #0d1321',
+          }}
+        >
+          <svg aria-hidden="true" className="shrink-0" width="20" height="20" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
+            <path d={heroGroups[group].icon} />
+          </svg>
+          <span className="min-w-0 font-[family-name:var(--font-display)] text-base font-bold leading-tight sm:text-lg">
+            {title}
+          </span>
+          <span className="ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums"
+            style={{ backgroundColor: heroGroups[group].color + '1f' }}>
+            <span className="sr-only">Вопросов в разделе: </span>
+            {entries.length}
+          </span>
+        </h2>
+      ) : (
+        <h2 className="panel-title text-sm">{title}</h2>
+      )}
       <ul className={`mt-2 space-y-2 ${compact ? 'text-sm' : ''}`}>
         {visible.map((entry) => (
           <li key={entry.id}>
