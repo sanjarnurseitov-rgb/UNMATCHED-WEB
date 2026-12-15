@@ -1,0 +1,174 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Avatar } from './ui';
+import type { AppData } from '@/lib/types';
+import { identityKey as key } from '@/lib/normalize';
+import snap from '@/lib/duels.json';
+
+const sources = [
+  ['local', 'Наши партии', ''],
+  ['ttl', 'Tabletop League', 'https://tabletopleague.com'],
+  ['maker', 'Unmatched Maker', 'https://unmatched.cards/results'],
+  ['club', 'The Unmatched Club · UnmatchedRU', 'https://www.the-unmatched.club/tools/matchups?s=unmatchedru'],
+] as const;
+type Source = typeof sources[number][0];
+const accents: Record<Source,string> = {
+  local: '#ffda78',
+  ttl: '#82cbff',
+  maker: '#c9a5ff',
+  club: '#65e7d5',
+};
+type Row = { name: string; games: number; pct: number; wins?: number };
+const groups = [
+  ['Благоприятные', 'выше 55%', 'text-emerald-400'],
+  ['Равные', '45–55%', 'text-gold-300'],
+  ['Сложные', 'ниже 45%', 'text-crimson-400'],
+];
+const bucket = (p: number) => p > 55 ? 0 : p < 45 ? 2 : 1;
+const percent = (p: number) => p.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%';
+const variants = snap.heroes.slice(78);
+const parents = ['Баффи','Йеннифер и Трисс'];
+const parent = (s:string) => variants.includes(s) ? parents[variants.indexOf(s)<2 ? 0 : 1] : s;
+const date = (s:string) => new Date(s).toLocaleDateString('ru-RU',{timeZone:'Asia/Qyzylorda'});
+const field = 'w-full min-w-0 rounded-lg border border-ink-500 bg-ink-900 p-2.5 text-sm text-parch-100 focus:border-gold-400';
+const box = 'rounded-2xl border border-ink-600 bg-ink-900/90 p-4 sm:p-5';
+
+export function top(rows: Row[], group:number, min:number) {
+  const score = (p:number) => group===1 ? Math.abs(p-50) : group===0 ? -p : p;
+  return rows.filter(r=>r.games>=min && bucket(r.pct)===group)
+    .sort((x,y)=>y.games-x.games || score(x.pct)-score(y.pct) || x.name.localeCompare(y.name,'ru')).slice(0,3);
+}
+
+// TTL stores exact wins. Website tables provide rounded percentages only.
+export function opponents(id: Source, hero:string, split:boolean, data:AppData):Row[] {
+  const rows: Row[] = [];
+  const add = (a:string,b:string,n:number,value:number,exact:boolean) => {
+    const reverse = key(b)===key(hero);
+    if ((!reverse && key(a)!==key(hero)) || key(a)===key(b) || !n) return;
+    const name = reverse ? a : b;
+    if (exact) {
+      const wins = reverse ? n-value : value;
+      rows.push({name,games:n,wins,pct:wins*100/n});
+    } else rows.push({name,games:n,pct:reverse ? 100-value : value});
+  };
+  if (id==='local') {
+    for (const m of data.stats.matchups) add(m.heroA,m.heroB,m.games,m.winsA,true);
+    return rows;
+  }
+  const input = id==='ttl' && split ? snap.variants : snap[id];
+  const combined = new Map<string,{games:number; weighted:number}>();
+  for (const [a,b,n,v] of input) {
+    let x=snap.heroes[a], y=snap.heroes[b];
+    if (id==='maker' && !split) {
+      x=parent(x); y=parent(y);
+      if (x===y || (x!==hero && y!==hero)) continue;
+      const other=x===hero ? y : x;
+      const sum=combined.get(other) ?? {games:0,weighted:0};
+      sum.games+=n;
+      sum.weighted+=n*(x===hero ? v : 100-v);
+      combined.set(other,sum);
+    } else add(x,y,n,v,id==='ttl');
+  }
+  combined.forEach(({games,weighted},name)=>rows.push({name,games,pct:weighted/games}));
+  return rows;
+}
+
+export function Duels({data}:{data:AppData}) {
+  const [a,A]=useState('Король Артур');
+  const [b,B]=useState('');
+  const [min,setMin]=useState(1);
+  const [filter,setFilter]=useState('all');
+  const [split,setSplit]=useState(false);
+  const {names,images,period}=useMemo(()=>{
+    const images=new Map<string,string|null|undefined>();
+    const labels=new Map<string,string>();
+    for (const h of [...data.reference.heroes,...data.stats.heroProfiles]) {
+      labels.set(key(h.name),h.name);
+      if(h.image) images.set(key(h.name),h.image);
+    }
+    for(const n of snap.heroes) labels.set(key(n),n);
+    const times=data.matches.filter(m=>m.valid && m.mode==='1v1' && m.timestamp).map(m=>m.timestamp!).sort();
+    return {images,names:Array.from(labels.values()).sort((x,y)=>x.localeCompare(y,'ru')),
+      period:times.length ? date(times[0])+' – '+date(times[times.length-1]) : 'Все доступные партии'};
+  },[data]);
+  const sets=useMemo(()=>sources.map(([id,title,url])=>({id,title,url,rows:opponents(id,a,split,data)})),[data,a,split]);
+  const avatar=(n:string)=><Avatar key={n} name={n} image={images.get(key(parent(n)))} size={36}/>;
+  const selector=(first:boolean)=>{
+    const current=first?a:b;
+    return <label className="min-w-0 flex-1 text-xs text-parch-400">{first?'Ваш герой':'Соперник'}
+      <span className="mt-1.5 flex items-center gap-2">{current && avatar(current)}
+      <select className={field} value={current} onChange={e=>{
+        const v=e.target.value;
+        if(first){A(v);if(v===b)B('')}else B(v);
+      }}>
+        {!first && <option value="">Все соперники</option>}
+        {names.filter(n=>(first || n!==a) && !(split?parents:variants).includes(n)).map(n=><option key={n}>{n}</option>)}
+      </select></span></label>;
+  };
+  return <div className="space-y-4">
+    <section className={box}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        {selector(true)}
+        {b && <button className="self-center rounded-lg border border-ink-500 px-3 py-2 text-gold-300 sm:self-end" aria-label="Поменять героев местами" onClick={()=>{A(b);B(a)}}>⇄</button>}
+        {selector(false)}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+        {b ? <button className="text-gold-300" onClick={()=>B('')}>← Все соперники</button> : <>
+          <select aria-label="Источник" className={field+' sm:max-w-xs'} value={filter} onChange={e=>setFilter(e.target.value)}>
+            <option value="all">Все источники</option>
+            {sources.map(([id,t])=><option key={id} value={id}>{t}</option>)}
+          </select>
+          <select aria-label="Минимум партий" className={field+' sm:max-w-44'} value={min} onChange={e=>setMin(+e.target.value)}>
+            {[1,3,5,10,20,50].map(n=><option key={n} value={n}>{n===1?'Любое число игр':'От '+n+' игр'}</option>)}
+          </select></>}
+        <label className="flex items-center gap-2 text-parch-300"><input type="checkbox" checked={split} onChange={()=>{
+          const change=(s:string)=>split?parent(s):s===parents[0]?variants[0]:s===parents[1]?variants[2]:s;
+          const x=change(a),y=change(b);A(x);B(x===y?'':y);setSplit(!split);
+        }}/>Разделить варианты Баффи, Йеннифер и Трисс</label>
+      </div>
+      <p className="mt-3 text-xs leading-5 text-parch-400">{b?'Победы слева относятся к первому герою.':'До трёх соперников в группе. Сначала пары с большим числом игр. Нажмите на соперника для сравнения.'} Внешние срезы охватывают все доступные партии на момент сбора. Начальные даты неизвестны. Знак ≈ означает округлённые данные.</p>
+    </section>
+    {sets.filter(s=>b || filter==='all' || filter===s.id).map(({id,title,url,rows})=>{
+      const r=rows.find(x=>key(x.name)===key(b));
+      const rounded=id!=='ttl' && id!=='local';
+      const label=(x:Row)=>(rounded?'≈ ':'')+percent(x.pct);
+      return <section key={id} className={box}>
+        <header
+          className="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 rounded-lg border-l-4 px-3 py-3 sm:px-4"
+          style={{
+            color: accents[id],
+            borderLeftColor: accents[id],
+            background: `linear-gradient(100deg, ${accents[id]}1c, ${accents[id]}04 80%)`,
+          }}
+        >
+          <h2 className="min-w-0 text-[21px] leading-tight font-bold tracking-tight sm:text-[28px]">
+            {url ? (
+              <a className="hover:underline underline-offset-4 focus-visible:outline-2" href={url} target="_blank" rel="noreferrer">
+                {id==='club' ? 'The Unmatched Club' : title}<span aria-hidden="true" className="text-[0.75em]">&nbsp;↗</span>
+                {id==='club' && <span className="mt-1 block text-sm font-semibold tracking-normal sm:mt-0 sm:ml-3 sm:inline-block">UnmatchedRU</span>}
+              </a>
+            ) : title}
+          </h2>
+          <span className="text-xs text-parch-300">{id==='local'?period+' · '+(data.meta.source==='snapshot'?'архив сайта':'Google Таблицы'):'Срез от '+snap.date}</span>
+        </header>
+        {b?
+          r?<div className="text-sm">
+            <div className="flex justify-between gap-3 font-semibold"><span className="text-azure-400">{a} · {label(r)}</span><span className="text-right text-gold-300">{b} · {rounded?'≈ ':''}{percent(100-r.pct)}</span></div>
+            <div className="my-2 h-2 overflow-hidden rounded-full bg-gold-400"><div className="h-full bg-azure-400" style={{width:r.pct+'%'}}/></div>
+            <div className="text-center text-xs text-parch-300">Партий {r.games}{r.wins!==undefined && ' · Счёт '+r.wins+' : '+(r.games-r.wins)}{r.games<3 && ' · Мало данных'}</div>
+          </div>:<p className="text-sm text-parch-400">В этом источнике нет данных по паре.</p>
+        : !rows.some(x=>x.games>=min)?<p className="text-sm text-parch-400">{rows.length?'Нет пар с таким числом игр.':'Нет данных по выбранному герою.'}</p>:
+          <div className="grid gap-3 lg:grid-cols-3">{groups.map(([name,range,color],i)=>{
+            const list=top(rows,i,min);
+            return <div key={name} className="rounded-xl border border-ink-700 bg-ink-950/50 p-3">
+              <div className={'mb-2 flex items-baseline justify-between gap-1 font-semibold '+color}>{name}<span className="text-xs font-normal">{range}</span></div>
+              {list.length===0 && <p className="py-3 text-xs text-parch-500">Нет подходящих пар</p>}
+              {list.map(x=><button key={x.name} onClick={()=>{B(x.name);window.scrollTo({top:0})}} className="flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm hover:bg-ink-700">
+                {avatar(x.name)}<span className="flex-1">{x.name}<small className="block text-parch-400">Игр {x.games}{x.wins!==undefined && ' · Побед '+x.wins}{x.games<3 && ' · Мало данных'}</small></span>
+                <strong className={color}>{label(x)}</strong></button>)}
+            </div>})}</div>}
+      </section>})}
+    <p className="text-xs leading-5 text-parch-400"><a href="https://tabletopleague.com" className="underline">Data: Tabletop League (tabletopleague.com)</a> · Источники показаны отдельно. В The Unmatched Club выбран UnmatchedRU. В Unmatched Maker общие показатели вариантов взвешены по числу игр.</p>
+  </div>;
+}

@@ -12,6 +12,7 @@ import {
   WinRateBar,
   formatPct,
 } from './ui';
+import { Duels } from './Duels';
 import { HeroAvatar } from './HeroModal';
 import type { OpponentStat } from '@/lib/types';
 import { PlayerAvatar, PlayerLink } from './PlayerModal';
@@ -24,11 +25,12 @@ const VIOLET = 'var(--color-violet-400)';
 const EMERALD = 'var(--color-emerald-400)';
 const CRIMSON = 'var(--color-crimson-400)';
 
-type Section = 'global' | '1v1' | '2v2' | 'maps';
+type Section = 'duels' | 'global' | '1v1' | '2v2' | 'maps';
 
 const SECTIONS: Array<{ id: Section; label: string }> = [
+  { id: 'duels', label: 'Подбор соперника' },
   { id: 'global', label: 'Общая статистика' },
-  { id: '1v1', label: '1 vs 1' },
+  { id: '1v1', label: 'Матрица 1 × 1' },
   { id: '2v2', label: '2 vs 2' },
   { id: 'maps', label: 'Поля боя' },
 ];
@@ -49,7 +51,7 @@ function pairKey(a: string, b: string): string {
 }
 
 export function Matchups({ data }: { data: AppData }) {
-  const [section, setSection] = useState<Section>('global');
+  const [section, setSection] = useState<Section>('duels');
   const { stats } = data;
 
   return (
@@ -59,7 +61,7 @@ export function Matchups({ data }: { data: AppData }) {
           Матчапы <span className="text-gold-500">Unmatched</span>
         </h1>
         <p className="mt-1 text-sm text-parch-500">
-          Глубокая аналитика: тир-лист, матрица матчапов, синергии и баланс полей.
+          Выберите героя для обзора или двух героев для сравнения.
         </p>
       </div>
 
@@ -76,6 +78,7 @@ export function Matchups({ data }: { data: AppData }) {
         ))}
       </div>
 
+      <div hidden={section !== 'duels'}><Duels data={data} /></div>
       {section === 'global' ? <GlobalStats stats={stats} /> : null}
       {section === '1v1' ? <MatchupStats stats={stats} /> : null}
       {section === '2v2' ? <TeamStats stats={stats} /> : null}
