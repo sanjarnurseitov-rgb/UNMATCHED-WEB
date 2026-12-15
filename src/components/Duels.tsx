@@ -19,6 +19,13 @@ const accents: Record<Source,string> = {
   maker: '#c9a5ff',
   club: '#65e7d5',
 };
+// Cool colours stay on the left, warm colours on the right.
+const duelColors: Record<Source, [string, string]> = {
+  local: ['#68c7ff', '#ffcf65'],
+  ttl: ['#62e5cd', '#ff917e'],
+  maker: ['#b89cff', '#ffbd72'],
+  club: ['#7aabff', '#ff91bc'],
+};
 type Row = { name: string; games: number; pct: number; wins?: number };
 const groups = [
   ['Благоприятные', 'выше 55%', 'text-emerald-400'],
@@ -133,7 +140,21 @@ export function Duels({data}:{data:AppData}) {
       const r=rows.find(x=>key(x.name)===key(b));
       const rounded=id!=='ttl' && id!=='local';
       const label=(x:Row)=>(rounded?'≈ ':'')+percent(x.pct);
-      return <section key={id} className={box}>
+      const colors = duelColors[id];
+      const fighter = (name:string, side:0|1) => (
+        <div className={'flex min-w-0 items-center gap-2 sm:gap-3 '+(side?'flex-row-reverse text-right':'')}>
+          <div className="shrink-0 rounded-xl border-2 p-0.5" style={{borderColor:colors[side]}}>
+            <Avatar key={name} name={name} image={images.get(key(parent(name)))} size={40}/>
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm leading-tight font-semibold text-parch-100 sm:text-base [overflow-wrap:anywhere]">{name}</div>
+            {r && <div className="mt-0.5 text-lg leading-tight font-bold tabular-nums sm:text-2xl" style={{color:colors[side]}}>
+              {side ? (rounded?'≈ ':'')+percent(100-r.pct) : label(r)}
+            </div>}
+          </div>
+        </div>
+      );
+      return <section key={id} className={box} style={b?{borderColor:accents[id]+'59'}:undefined}>
         <header
           className="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 rounded-lg border-l-4 px-3 py-3 sm:px-4"
           style={{
@@ -152,12 +173,28 @@ export function Duels({data}:{data:AppData}) {
           </h2>
           <span className="text-xs text-parch-300">{id==='local'?period+' · '+(data.meta.source==='snapshot'?'архив сайта':'Google Таблицы'):'Срез от '+snap.date}</span>
         </header>
-        {b?
-          r?<div className="text-sm">
-            <div className="flex justify-between gap-3 font-semibold"><span className="text-azure-400">{a} · {label(r)}</span><span className="text-right text-gold-300">{b} · {rounded?'≈ ':''}{percent(100-r.pct)}</span></div>
-            <div className="my-2 h-2 overflow-hidden rounded-full bg-gold-400"><div className="h-full bg-azure-400" style={{width:r.pct+'%'}}/></div>
-            <div className="text-center text-xs text-parch-300">Партий {r.games}{r.wins!==undefined && ' · Счёт '+r.wins+' : '+(r.games-r.wins)}{r.games<3 && ' · Мало данных'}</div>
-          </div>:<p className="text-sm text-parch-400">В этом источнике нет данных по паре.</p>
+        {b ? <div>
+          <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
+            {fighter(a,0)}
+            <div className="hidden text-center sm:block">
+              {r?.wins!==undefined && <div className="text-xl font-bold tabular-nums text-parch-100">
+                <span className="sr-only">Счёт </span>{r.wins} : {r.games-r.wins}
+              </div>}
+              {r && <div className="text-sm text-parch-300">Партий {r.games}{r.games<3 && <span className="text-gold-300"> · Мало данных</span>}</div>}
+            </div>
+            {fighter(b,1)}
+          </div>
+          {r ? <>
+            <div aria-hidden="true" className="relative mt-3 flex h-3 overflow-hidden rounded-full bg-ink-950">
+              <div style={{width:r.pct+'%', backgroundColor:colors[0]}}/>
+              <div className="flex-1" style={{backgroundColor:colors[1]}}/>
+              {r.pct>0 && r.pct<100 && <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-ink-950" style={{left:r.pct+'%'}}/>}
+            </div>
+            <div className="mt-2 text-center text-xs text-parch-300 sm:hidden">
+              Партий {r.games}{r.wins!==undefined && ' · Счёт '+r.wins+' : '+(r.games-r.wins)}{r.games<3 && ' · Мало данных'}
+            </div>
+          </> : <p className="mt-3 text-center text-sm text-parch-400">В этом источнике нет данных по паре.</p>}
+        </div>
         : !rows.some(x=>x.games>=min)?<p className="text-sm text-parch-400">{rows.length?'Нет пар с таким числом игр.':'Нет данных по выбранному герою.'}</p>:
           <div className="grid gap-3 lg:grid-cols-3">{groups.map(([name,range,color],i)=>{
             const list=top(rows,i,min);
