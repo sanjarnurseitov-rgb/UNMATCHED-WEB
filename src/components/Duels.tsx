@@ -26,7 +26,7 @@ const duelColors: Record<Source, [string, string]> = {
   maker: ['#b89cff', '#ffbd72'],
   club: ['#7aabff', '#ff91bc'],
 };
-type Row = { name: string; games: number; pct: number; wins?: number };
+type Row = { name: string; games: number; pct: number; wins: number };
 const groups = [
   ['Благоприятные', 'выше 55%', 'text-emerald-400'],
   ['Равные', '45–55%', 'text-gold-300'],
@@ -57,27 +57,33 @@ export function opponents(id: Source, hero:string, split:boolean, data:AppData):
     if (exact) {
       const wins = reverse ? n-value : value;
       rows.push({name,games:n,wins,pct:wins*100/n});
-    } else rows.push({name,games:n,pct:reverse ? 100-value : value});
+    } else {
+      // Round once in source order so swapping the heroes always flips the score.
+      const estimated = Math.round(n * value / 100);
+      rows.push({name,games:n,wins:reverse ? n-estimated : estimated,pct:reverse ? 100-value : value});
+    }
   };
   if (id==='local') {
     for (const m of data.stats.matchups) add(m.heroA,m.heroB,m.games,m.winsA,true);
     return rows;
   }
   const input = id==='ttl' && split ? snap.variants : snap[id];
-  const combined = new Map<string,{games:number; weighted:number}>();
+  const combined = new Map<string,{games:number; weighted:number; wins:number}>();
   for (const [a,b,n,v] of input) {
     let x=snap.heroes[a], y=snap.heroes[b];
     if (id==='maker' && !split) {
       x=parent(x); y=parent(y);
       if (x===y || (x!==hero && y!==hero)) continue;
       const other=x===hero ? y : x;
-      const sum=combined.get(other) ?? {games:0,weighted:0};
+      const sum=combined.get(other) ?? {games:0,weighted:0,wins:0};
       sum.games+=n;
+      const estimated = Math.round(n*v/100);
+      sum.wins+=x===hero ? estimated : n-estimated;
       sum.weighted+=n*(x===hero ? v : 100-v);
       combined.set(other,sum);
     } else add(x,y,n,v,id==='ttl');
   }
-  combined.forEach(({games,weighted},name)=>rows.push({name,games,pct:weighted/games}));
+  combined.forEach(({games,weighted,wins},name)=>rows.push({name,games,wins,pct:weighted/games}));
   return rows;
 }
 
@@ -134,11 +140,12 @@ export function Duels({data}:{data:AppData}) {
           const x=change(a),y=change(b);A(x);B(x===y?'':y);setSplit(!split);
         }}/>Разделить варианты Баффи, Йеннифер и Трисс</label>
       </div>
-      <p className="mt-3 text-xs leading-5 text-parch-400">{b?'Победы слева относятся к первому герою.':'До трёх соперников в группе. Сначала пары с большим числом игр. Нажмите на соперника для сравнения.'} Внешние срезы охватывают все доступные партии на момент сбора. Начальные даты неизвестны. Знак ≈ означает округлённые данные.</p>
+      <p className="mt-3 text-xs leading-5 text-parch-400">{b?'Победы слева относятся к первому герою.':'До трёх соперников в группе. Сначала пары с большим числом игр. Нажмите на соперника для сравнения.'} Внешние срезы охватывают все доступные партии на момент сбора. Начальные даты неизвестны. В Unmatched Maker и UnmatchedRU счёт ≈ рассчитан по округлённым процентам. При объединении вариантов складываем их расчётные победы.</p>
     </section>
     {sets.filter(s=>b || filter==='all' || filter===s.id).map(({id,title,url,rows})=>{
       const r=rows.find(x=>key(x.name)===key(b));
       const rounded=id!=='ttl' && id!=='local';
+      const score=(x:Row)=>(rounded?'≈ ':'')+x.wins+' : '+(x.games-x.wins);
       const label=(x:Row)=>(rounded?'≈ ':'')+percent(x.pct);
       const colors = duelColors[id];
       const fighter = (name:string, side:0|1) => (
@@ -177,8 +184,8 @@ export function Duels({data}:{data:AppData}) {
           <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
             {fighter(a,0)}
             <div className="hidden text-center sm:block">
-              {r?.wins!==undefined && <div className="text-xl font-bold tabular-nums text-parch-100">
-                <span className="sr-only">Счёт </span>{r.wins} : {r.games-r.wins}
+              {r && <div className="text-xl font-bold tabular-nums text-parch-100">
+                <span className="sr-only">Счёт </span>{score(r)}
               </div>}
               {r && <div className="text-sm text-parch-300">Партий {r.games}{r.games<3 && <span className="text-gold-300"> · Мало данных</span>}</div>}
             </div>
@@ -191,7 +198,7 @@ export function Duels({data}:{data:AppData}) {
               {r.pct>0 && r.pct<100 && <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-ink-950" style={{left:r.pct+'%'}}/>}
             </div>
             <div className="mt-2 text-center text-xs text-parch-300 sm:hidden">
-              Партий {r.games}{r.wins!==undefined && ' · Счёт '+r.wins+' : '+(r.games-r.wins)}{r.games<3 && ' · Мало данных'}
+              Партий {r.games} · Счёт {score(r)}{r.games<3 && ' · Мало данных'}
             </div>
           </> : <p className="mt-3 text-center text-sm text-parch-400">В этом источнике нет данных по паре.</p>}
         </div>
@@ -202,7 +209,7 @@ export function Duels({data}:{data:AppData}) {
               <div className={'mb-2 flex items-baseline justify-between gap-1 font-semibold '+color}>{name}<span className="text-xs font-normal">{range}</span></div>
               {list.length===0 && <p className="py-3 text-xs text-parch-500">Нет подходящих пар</p>}
               {list.map(x=><button key={x.name} onClick={()=>{B(x.name);window.scrollTo({top:0})}} className="flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm hover:bg-ink-700">
-                {avatar(x.name)}<span className="flex-1">{x.name}<small className="block text-parch-400">Игр {x.games}{x.wins!==undefined && ' · Побед '+x.wins}{x.games<3 && ' · Мало данных'}</small></span>
+                {avatar(x.name)}<span className="flex-1">{x.name}<small className="block text-parch-400">Игр {x.games} · Счёт {score(x)}{x.games<3 && ' · Мало данных'}</small></span>
                 <strong className={color}>{label(x)}</strong></button>)}
             </div>})}</div>}
       </section>})}
