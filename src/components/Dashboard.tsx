@@ -107,10 +107,11 @@ export function Dashboard({ data }: { data: AppData }) {
       {tab === 'players' ? (
         <Panel
           title="Игроки"
-          subtitle="Сортировка по количеству игр · клик по строке открывает подробности"
+          subtitle="Нажмите на карточку, чтобы открыть профиль игрока"
         >
           <EntityTable
             records={stats.players}
+            matches={data.matches}
             kind="player"
             emptyMessage="Нет данных об игроках"
           />

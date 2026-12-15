@@ -29,6 +29,7 @@ export function AppProviders({
   data: AppData;
   children: React.ReactNode;
 }) {
+  const [front, setFront] = useState<'hero' | 'player'>('player');
   const [mounted, setMounted] = useState(false);
   const [selectedHero, setSelectedHero] = useState<string | null>(null);
   const [selectedPlayer, setSelectedPlayer] = useState<string | null>(null);
@@ -85,7 +86,7 @@ export function AppProviders({
     if (!modalOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (player) setSelectedPlayer(null);
+      if (player && (!hero || front === 'player')) setSelectedPlayer(null);
       else if (hero) setSelectedHero(null);
     };
     document.addEventListener('keydown', onKeyDown);
@@ -95,11 +96,11 @@ export function AppProviders({
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [modalOpen, hero, player]);
+  }, [modalOpen, hero, player, front]);
 
   const heroValue = useMemo<HeroModalContextValue>(
     () => ({
-      openHero: (name: string) => setSelectedHero(name),
+      openHero: (name: string) => { setFront('hero'); setSelectedHero(name); },
       heroImage: (name: string) => heroImages.get(identityKey(name)) ?? null,
     }),
     [heroImages],
@@ -107,7 +108,7 @@ export function AppProviders({
 
   const playerValue = useMemo<PlayerModalContextValue>(
     () => ({
-      openPlayer: (name: string) => setSelectedPlayer(name),
+      openPlayer: (name: string) => { setFront('player'); setSelectedPlayer(name); },
       playerImage: (name: string) => playerImages.get(identityKey(name)) ?? null,
     }),
     [playerImages],
@@ -119,16 +120,19 @@ export function AppProviders({
         {children}
         {mounted && hero
           ? createPortal(
+              <div className="relative" inert={Boolean(player && front !== 'hero')} style={{zIndex:front === 'hero' ? 63 : 62}}>
               <HeroModal
                 profile={hero}
                 matches={data.matches}
                 onClose={() => setSelectedHero(null)}
-              />,
+              />
+              </div>,
               document.body,
             )
           : null}
         {mounted && player
           ? createPortal(
+              <div className="relative" inert={Boolean(hero && front !== 'player')} style={{zIndex:front === 'player' ? 63 : 62}}>
               <PlayerModal
                 record={player}
                 matches={data.matches}
@@ -136,7 +140,8 @@ export function AppProviders({
                   data.reference.heroes.map((h) => [h.name, h.image ?? null]),
                 )}
                 onClose={() => setSelectedPlayer(null)}
-              />,
+              />
+              </div>,
               document.body,
             )
           : null}

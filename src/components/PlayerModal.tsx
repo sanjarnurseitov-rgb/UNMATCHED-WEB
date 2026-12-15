@@ -15,6 +15,7 @@
  *      2 vs 2 game is never mixed up with the two opponents.
  *   3. "Любимые герои" and "Любимые поля"
  */
+import { dualControlStats } from '@/lib/dual-control';
 import { useMemo } from 'react';
 import { identityKey, isPlaceholder } from '@/lib/normalize';
 import { matchRecency, resultForPlayer } from '@/lib/results';
@@ -180,6 +181,8 @@ export function PlayerModal({
   onClose: () => void;
 }) {
   const { playerImage } = usePlayerModal();
+  const dual = useMemo(() => dualControlStats(matches).get(identityKey(record.name)), [matches, record.name]);
+  const pairs = dual ? Array.from(dual.pairs.values()).sort((a,b)=>b.games-a.games || b.wins-a.wins) : [];
   const recent = useMemo(
     () => recentMatchesFor(matches, record.name),
     [matches, record.name],
@@ -190,6 +193,7 @@ export function PlayerModal({
       <div className="modal-overlay bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div
         className="modal-panel panel modal-animated"
+        style={{maxWidth:'min(60rem, 100vw)', width:'min(100%, max(640px, 94vw))'}}
         role="dialog"
         aria-modal="true"
         aria-label={`${record.name} — профиль игрока`}
@@ -205,10 +209,10 @@ export function PlayerModal({
               <Chip tone={record.winRate >= 0.5 ? 'emerald' : 'crimson'}>
                 винрейт {formatPct(record.winRate)}
               </Chip>
-              {record.dualGames > 0 ? (
-                <Chip tone="violet" title="Матчи, где игрок управлял двумя героями">
-                  двойной контроль × {record.dualGames}
-                </Chip>
+              {dual ? (
+                <button type="button" onClick={()=>document.getElementById('dual-summary')?.scrollIntoView({block:'start'})}>
+                  <Chip tone="violet" title="Перейти к статистике двойного контроля">Двойной контроль × {dual.games} ↓</Chip>
+                </button>
               ) : null}
             </div>
           </div>
@@ -329,6 +333,43 @@ export function PlayerModal({
               )}
             </div>
           </div>
+          {dual && (
+            <section id="dual-summary" className="scroll-mt-3 rounded-2xl border border-violet-400/40 bg-gradient-to-br from-violet-400/10 to-ink-950 p-3 sm:p-5">
+              <h4 className="text-xl font-bold text-violet-300">Двойной контроль</h4>
+              <p className="mt-1 text-sm text-parch-300">Партии 2 на 2, где игрок управлял обоими героями команды.</p>
+              <div className="my-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Stat label="Партий" value={dual.games} tone="text-parch-100" />
+                <Stat label="Победы" value={dual.wins} tone="text-emerald-400" />
+                <Stat label="Поражения" value={dual.games-dual.wins} tone="text-crimson-400" />
+                <Stat label="Винрейт" value={formatPct(dual.wins/dual.games)} tone="text-violet-300" />
+              </div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+                <h5 className="font-semibold">Пары героев · {pairs.length}</h5>
+                <span className="text-xs text-parch-400">Счёт по победам и поражениям</span>
+              </div>
+              {[pairs.slice(0,4), pairs.slice(4)].map((group,index)=>{
+                if (!group.length) return null;
+                const list = <ul className="grid gap-2 lg:grid-cols-2">
+                  {group.map(({heroes,games,wins})=>(
+                    <li key={JSON.stringify(heroes)} className="flex items-center gap-2 rounded-xl border border-ink-600 bg-ink-950/70 p-2.5">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        {heroes.map(name=><div key={name} className="flex items-center gap-2">
+                          <HeroAvatar name={name} image={heroImages[name]} size={28}/>
+                          <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
+                        </div>)}
+                      </div>
+                      <div className="shrink-0 text-right tabular-nums">
+                        <p className="font-bold"><span className="text-emerald-400">{wins}</span> : <span className="text-crimson-400">{games-wins}</span></p>
+                        <span className="text-sm text-parch-300">{formatPct(wins/games)}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>;
+                return index === 0 ? <div key={index}>{list}</div> :
+                  <details key={index} className="mt-3"><summary className="mb-2 cursor-pointer text-sm text-violet-300">Остальные пары ({group.length})</summary>{list}</details>;
+              })}
+            </section>
+          )}
         </div>
       </div>
     </>

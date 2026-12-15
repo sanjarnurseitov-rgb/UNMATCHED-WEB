@@ -56,6 +56,7 @@ export function HeroModal({
       <div className="modal-overlay bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div
         className="modal-panel panel modal-animated"
+        style={{maxWidth:'min(60rem, 100vw)', width:'min(100%, max(640px, 94vw))'}}
         role="dialog"
         aria-modal="true"
         aria-label={`${profile.name} — профиль героя`}
