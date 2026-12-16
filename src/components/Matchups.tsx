@@ -37,7 +37,7 @@ export function Matchups({ data }: { data: AppData }) {
           Матчапы <span className="text-gold-500">Unmatched</span>
         </h1>
         <p className="mt-1 text-sm text-parch-500">
-          {section === 'duels' ? 'Выберите героя для обзора или двух героев для сравнения.' : 'Наши партии · Только официальные герои'}
+          {section === 'duels' ? 'Выберите героя для обзора или двух героев для сравнения.' : section === 'nemeses' ? 'Наши партии и Tabletop League · Только официальные герои' : 'Наши партии · Только официальные герои'}
         </p>
       </div>
 
@@ -56,7 +56,7 @@ export function Matchups({ data }: { data: AppData }) {
 
       <div hidden={section !== 'duels'}><Duels data={data} /></div>
       {section === 'global' ? <GlobalStats stats={stats} /> : null}
-      {section === 'nemeses' ? <Nemeses stats={stats} /> : null}
+      {section === 'nemeses' ? <Nemeses data={data} /> : null}
       {section === '2v2' ? <TeamStats stats={stats} /> : null}
       {section === 'maps' ? <MapStats stats={stats} /> : null}
     </div>
