@@ -93,12 +93,22 @@ function Overall({ rows, id, hero, portrait }: {
   const rounded = id === 'maker' || id === 'club';
   const games = rows.reduce((sum, row) => sum + row.games, 0);
   if (!games) return null;
-  // Weight the published rates before rounding. Estimated pair scores lose precision.
-  const rate = rows.reduce((sum, row) =>
-    sum + (rounded ? row.games * row.pct : row.wins * 100), 0) / games;
+  // Weight published rates before rounding to avoid accumulating per-pair rounding errors.
+  const total = rows.reduce((sum, row) =>
+    sum + (rounded ? row.games * row.pct : row.wins * 100), 0);
+  const wins = Math.round(total / 100);
+  const rate = total / games;
+  const prefix = rounded ? '≈ ' : '';
   const count = new Set(rows.map(row => key(row.name))).size;
+  const metrics = [
+    ['Соперников', count.toString(), undefined],
+    ['Партий', games.toLocaleString('ru-RU'), undefined],
+    ['Побед', prefix + wins.toLocaleString('ru-RU'), '#62dfab'],
+    ['Поражений', prefix + (games - wins).toLocaleString('ru-RU'), '#ff828c'],
+    ['Винрейт', prefix + percent(rate), accents[id]],
+  ] as const;
   return (
-    <div role="group" aria-label="Все соперники" className="mb-4 flex flex-col gap-3 rounded-xl border border-ink-700 bg-ink-950/60 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+    <div role="group" aria-label="Все соперники" className="mb-4 flex flex-col gap-3 rounded-xl border border-ink-700 bg-ink-950/60 px-3 py-3 lg:flex-row lg:items-center lg:justify-between sm:px-4">
       <div className="flex min-w-0 items-center gap-3">
         {portrait}
         <div className="min-w-0">
@@ -106,15 +116,13 @@ function Overall({ rows, id, hero, portrait }: {
           <div className="mt-1 text-xs text-parch-400">Все соперники · 1 на 1</div>
         </div>
       </div>
-      <dl className="grid shrink-0 grid-cols-3 divide-x divide-ink-600 text-center text-xs text-parch-300 tabular-nums sm:w-[48%] sm:max-w-md">
-        {[
-          ['Соперников', count],
-          ['Партий', games.toLocaleString('ru-RU')],
-          ['Винрейт', (rounded ? '≈ ' : '') + percent(rate)],
-        ].map(([name, value]) => (
-          <div key={name}>
+      <dl className="grid shrink-0 grid-cols-6 gap-y-3 text-center text-xs text-parch-300 tabular-nums sm:grid-cols-5 lg:w-[65%] lg:max-w-3xl">
+        {metrics.map(([name, value, color], index) => (
+          <div key={name} className={'border-ink-600 sm:col-span-1 ' +
+            (index < 2 ? 'col-span-3 ' : 'col-span-2 ') +
+            (index === 0 ? '' : index === 2 ? 'sm:border-l' : 'border-l')}>
             <dt>{name}</dt>
-            <dd className="mt-1 text-base font-bold text-parch-100 sm:text-xl" style={name==='Винрейт' ? {color:accents[id]} : undefined}>{value}</dd>
+            <dd className="mt-1 whitespace-nowrap text-base font-bold text-parch-100 sm:text-xl" style={{color}}>{value}</dd>
           </div>
         ))}
       </dl>
@@ -175,7 +183,7 @@ export function Duels({data}:{data:AppData}) {
           const x=change(a),y=change(b);A(x);B(x===y?'':y);setSplit(!split);
         }}/>Разделить варианты Баффи, Йеннифер и Трисс</label>
       </div>
-      <p className="mt-3 text-xs leading-5 text-parch-400">{b?'Победы слева относятся к первому герою.':'Общий винрейт учитывает все партии героя в источнике. Фильтр по числу игр влияет только на тройки соперников. Сначала пары с большим числом игр. Нажмите на соперника для сравнения.'} Внешние срезы охватывают все доступные партии на момент сбора. Начальные даты неизвестны. В Unmatched Maker и UnmatchedRU знак ≈ означает расчёт по округлённым процентам. При объединении вариантов складываем их расчётные победы.</p>
+      <p className="mt-3 text-xs leading-5 text-parch-400">{b?'Победы слева относятся к первому герою.':'Общий винрейт учитывает все партии героя в источнике. Фильтр по числу игр влияет только на тройки соперников. Сначала пары с большим числом игр. Нажмите на соперника для сравнения.'} Внешние срезы охватывают все доступные партии на момент сбора. Начальные даты неизвестны. В Unmatched Maker и UnmatchedRU знак ≈ означает расчёт по округлённым процентам. Общий счёт округляем после суммирования всех пар.</p>
     </section>
     {sets.filter(s=>b || filter==='all' || filter===s.id).map(({id,title,url,rows})=>{
       const r=rows.find(x=>key(x.name)===key(b));
