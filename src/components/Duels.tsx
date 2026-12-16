@@ -87,6 +87,41 @@ export function opponents(id: Source, hero:string, split:boolean, data:AppData):
   return rows;
 }
 
+function Overall({ rows, id, hero, portrait }: {
+  rows: Row[]; id: Source; hero: string; portrait: React.ReactNode;
+}) {
+  const rounded = id === 'maker' || id === 'club';
+  const games = rows.reduce((sum, row) => sum + row.games, 0);
+  if (!games) return null;
+  // Weight the published rates before rounding. Estimated pair scores lose precision.
+  const rate = rows.reduce((sum, row) =>
+    sum + (rounded ? row.games * row.pct : row.wins * 100), 0) / games;
+  const count = new Set(rows.map(row => key(row.name))).size;
+  return (
+    <div role="group" aria-label="Все соперники" className="mb-4 flex flex-col gap-3 rounded-xl border border-ink-700 bg-ink-950/60 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+      <div className="flex min-w-0 items-center gap-3">
+        {portrait}
+        <div className="min-w-0">
+          <div className="font-semibold leading-tight text-parch-100">{hero}</div>
+          <div className="mt-1 text-xs text-parch-400">Все соперники · 1 на 1</div>
+        </div>
+      </div>
+      <dl className="grid shrink-0 grid-cols-3 divide-x divide-ink-600 text-center text-xs text-parch-300 tabular-nums sm:w-[48%] sm:max-w-md">
+        {[
+          ['Соперников', count],
+          ['Партий', games.toLocaleString('ru-RU')],
+          ['Винрейт', (rounded ? '≈ ' : '') + percent(rate)],
+        ].map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd className="mt-1 text-base font-bold text-parch-100 sm:text-xl" style={name==='Винрейт' ? {color:accents[id]} : undefined}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 export function Duels({data}:{data:AppData}) {
   const [a,A]=useState('Король Артур');
   const [b,B]=useState('');
@@ -140,7 +175,7 @@ export function Duels({data}:{data:AppData}) {
           const x=change(a),y=change(b);A(x);B(x===y?'':y);setSplit(!split);
         }}/>Разделить варианты Баффи, Йеннифер и Трисс</label>
       </div>
-      <p className="mt-3 text-xs leading-5 text-parch-400">{b?'Победы слева относятся к первому герою.':'До трёх соперников в группе. Сначала пары с большим числом игр. Нажмите на соперника для сравнения.'} Внешние срезы охватывают все доступные партии на момент сбора. Начальные даты неизвестны. В Unmatched Maker и UnmatchedRU счёт ≈ рассчитан по округлённым процентам. При объединении вариантов складываем их расчётные победы.</p>
+      <p className="mt-3 text-xs leading-5 text-parch-400">{b?'Победы слева относятся к первому герою.':'Общий винрейт учитывает все партии героя в источнике. Фильтр по числу игр влияет только на тройки соперников. Сначала пары с большим числом игр. Нажмите на соперника для сравнения.'} Внешние срезы охватывают все доступные партии на момент сбора. Начальные даты неизвестны. В Unmatched Maker и UnmatchedRU знак ≈ означает расчёт по округлённым процентам. При объединении вариантов складываем их расчётные победы.</p>
     </section>
     {sets.filter(s=>b || filter==='all' || filter===s.id).map(({id,title,url,rows})=>{
       const r=rows.find(x=>key(x.name)===key(b));
@@ -180,6 +215,7 @@ export function Duels({data}:{data:AppData}) {
           </h2>
           <span className="text-xs text-parch-300">{id==='local'?period+' · '+(data.meta.source==='snapshot'?'архив сайта':'Google Таблицы'):'Срез от '+snap.date}</span>
         </header>
+        {!b && <Overall rows={rows} id={id} hero={a} portrait={avatar(a)}/>}
         {b ? <div>
           <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
             {fighter(a,0)}
