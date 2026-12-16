@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { Cinzel, Inter } from 'next/font/google';
-import Link from 'next/link';
 import { AppNav } from '@/components/AppNav';
 import './globals.css';
 
@@ -42,25 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }
         />
         <div className="app-shell mx-auto flex min-h-screen max-w-[1600px] flex-col px-4 pb-16 sm:px-6 lg:px-8">
-          <header className="sticky top-0 z-40 -mx-4 border-b border-ink-700/80 bg-ink-950/85 px-4 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-            <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 py-3">
-              <Link href="/" className="group flex shrink-0 items-center gap-2.5 sm:gap-3">
-                <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 text-base font-bold text-ink-950 shadow-lg shadow-gold-600/20 transition-transform group-hover:scale-105 sm:h-10 sm:w-10 sm:text-lg">
-                  U
-                </span>
-                <span className="leading-tight">
-                  <span className="block font-[family-name:var(--font-display)] text-sm font-bold tracking-wide text-parch-100 sm:text-lg">
-                    UNMATCHED
-                  </span>
-                  <span className="hidden text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-gold-500 sm:block">
-                    Трекер матчей
-                  </span>
-                </span>
-              </Link>
-
-              <AppNav />
-            </div>
-          </header>
+          <AppNav />
 
           <main className="flex-1 pt-6">{children}</main>
 
