@@ -1,11 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { identityKey, isPlaceholder, pickDisplayName } from '@/lib/normalize';
-import { seatWon, winningSeats } from '@/lib/results';
-import type { HeroProfile, HeroTier, Match } from '@/lib/types';
-import { Avatar, Chip, MiniStat, WinRateBar, formatPct } from './ui';
+import { identityKey, mapKey } from '@/lib/normalize';
+import { heroDetails, MODES, type HeroDetails } from '@/lib/hero-details';
+import type { GameMode, HeroProfile, HeroTier, MapEntry, Match, OpponentStat, WinRecord } from '@/lib/types';
+import { Avatar, Chip, WinRateBar, formatPct } from './ui';
 import { HeroAvatar } from './hero-context';
 import { PlayerAvatar, PlayerLink } from './player-context';
 import { useFaqCounts } from './useFaqCounts';
@@ -40,12 +40,15 @@ const TIER_STYLE: Record<HeroTier, { label: string; tone: 'gold' | 'emerald' | '
 export function HeroModal({
   profile,
   matches,
+  maps: referenceMaps,
   onClose,
 }: {
   profile: HeroProfile;
   matches: Match[];
+  maps: MapEntry[];
   onClose: () => void;
 }) {
+  const details = useMemo(() => heroDetails(matches, profile.name), [matches, profile.name]);
   const tier = TIER_STYLE[profile.tier];
   const router = useRouter();
   const faqCounts = useFaqCounts();
@@ -61,7 +64,7 @@ export function HeroModal({
         aria-modal="true"
         aria-label={`${profile.name} — профиль героя`}
       >
-        <header className="flex items-start gap-3 border-b border-ink-700 p-5">
+        <header className="flex items-start gap-3 border-b border-ink-700 p-3 sm:p-5">
           <Avatar name={profile.name} image={profile.image} size={56} rounded="rounded-xl" />
           <div className="min-w-0 flex-1">
             <h3 className="truncate font-[family-name:var(--font-display)] text-lg font-bold text-parch-100">
@@ -70,7 +73,8 @@ export function HeroModal({
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <Chip tone={tier.tone}>{tier.label}</Chip>
               {profile.homebrew ? <Chip tone="violet">фан-персонаж</Chip> : null}
-              <Chip tone="neutral">{profile.games} матчей</Chip>
+              <Chip tone="neutral">Всего игр · {profile.games}</Chip>
+              <Chip tone="neutral">Общий винрейт · {formatPct(profile.winRate)}</Chip>
             </div>
           </div>
           <button className="btn btn-ghost px-2.5 py-1.5" onClick={onClose} aria-label="Закрыть">
@@ -78,48 +82,14 @@ export function HeroModal({
           </button>
         </header>
 
-        <div className="space-y-4 p-5">
-          {/* Headline numbers */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Винрейт" value={formatPct(profile.winRate)} tone="text-gold-400" />
-            <Stat label="Победы" value={profile.wins} tone="text-emerald-400" />
-            <Stat label="Поражения" value={profile.losses} tone="text-crimson-400" />
-            <Stat
-              label="Пик рейт"
-              value={formatPct(profile.pickRate)}
-              tone="text-azure-400"
-              hint="Доля матчей, в которых герой появлялся"
-            />
+        <div className="space-y-4 p-3 sm:p-5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {MODES.map((mode) => (
+              <ModeSummary key={mode} mode={mode} stats={details[mode]} />
+            ))}
           </div>
 
-          <div className="rounded-lg border border-ink-700 bg-ink-900 p-3">
-            <div className="flex items-center gap-2">
-              <WinRateBar value={profile.winRate} className="flex-1" />
-              <span className="text-sm font-bold tabular-nums text-parch-100">
-                {formatPct(profile.winRate)}
-              </span>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <p className="stat-label">1 vs 1</p>
-                <p className="mt-0.5 text-parch-200">
-                  {profile.games1v1} игр · винрейт{' '}
-                  <span className="font-semibold text-parch-100">
-                    {profile.games1v1 > 0 ? formatPct(profile.winRate1v1) : '—'}
-                  </span>
-                </p>
-              </div>
-              <div>
-                <p className="stat-label">2 vs 2</p>
-                <p className="mt-0.5 text-parch-200">
-                  {profile.games2v2} игр · винрейт{' '}
-                  <span className="font-semibold text-parch-100">
-                    {profile.games2v2 > 0 ? formatPct(profile.winRate2v2) : '—'}
-                  </span>
-                </p>
-              </div>
-            </div>
-          </div>
+          <HeroPlayerBreakdown details={details} />
 
           {/* A shortcut into the FAQ of this hero. */}
           <div className="flex flex-wrap items-center gap-2">
@@ -137,374 +107,282 @@ export function HeroModal({
             ) : null}
           </div>
 
-          {/*
-            Player breakdown — who actually plays this hero.
-
-            The numbers are computed from the loaded match history right here
-            in the browser (the same list the app already ships), so they stay
-            in sync with the sheet without any extra server-side field.
-          */}
-          <HeroPlayerBreakdown profile={profile} matches={matches} />
-
-          {/*
-            Nemesis & victim — per mode.
-
-            The duel game and the team game are different matchups, so each
-            one gets its own block: the worst opponent and the best victim in
-            1 vs 1 and in 2 vs 2. Every pick comes from the opponents the hero
-            has met at least twice; when only one opponent qualifies, that
-            character is both the worst and the best matchup — instead of
-            showing the same name twice, a single card explains it.
-          */}
           <div className="grid gap-3 sm:grid-cols-2">
-            <OpponentCard
-              title="Худший враг · 1 vs 1"
-              hint="Кто обыгрывает этого героя чаще всего в дуэли"
-              opponent={profile.worstEnemy1v1}
-              sibling={profile.bestVictim1v1}
-              empty="Нет соперников с двумя матчами"
-            />
-            <OpponentCard
-              title="Худший враг · 2 vs 2"
-              hint="Кто обыгрывает этого героя чаще всего в командной игре"
-              opponent={profile.worstEnemy2v2}
-              sibling={profile.bestVictim2v2}
-              empty="Нет соперников с двумя матчами"
-            />
-            <OpponentCard
-              title="Лучшая жертва · 1 vs 1"
-              hint="Кого этот герой обыгрывает чаще всего в дуэли"
-              opponent={profile.bestVictim1v1}
-              sibling={profile.worstEnemy1v1}
-              empty="Нет соперников с двумя матчами"
-            />
-            <OpponentCard
-              title="Лучшая жертва · 2 vs 2"
-              hint="Кого этот герой обыгрывает чаще всего в командной игре"
-              opponent={profile.bestVictim2v2}
-              sibling={profile.worstEnemy2v2}
-              empty="Нет соперников с двумя матчами"
-            />
-          </div>
-
-          {/* Favourite map & best synergy */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border border-ink-700 bg-ink-900 p-3">
-              <p className="stat-label">Любимое поле</p>
-              {profile.favoriteMap ? (
-                <div className="mt-2 flex items-center gap-3">
-                  {profile.favoriteMap.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={profile.favoriteMap.image}
-                      alt={profile.favoriteMap.name}
-                      loading="lazy"
-                      className="h-11 w-11 shrink-0 rounded-lg border border-ink-600 object-cover"
-                    />
-                  ) : (
-                    <span
-                      className="h-11 w-11 shrink-0 rounded-lg border border-ink-600 bg-ink-800"
-                      aria-hidden
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-parch-100">
-                      {profile.favoriteMap.name}
-                    </p>
-                    <p className="text-xs text-parch-500">
-                      {profile.favoriteMap.games} матчей на этом поле
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-2 text-xs text-parch-500">Нет данных</p>
-              )}
-            </div>
-
-            <div className="rounded-lg border border-ink-700 bg-ink-900 p-3">
-              <p className="stat-label">Лучший союзник</p>
-              {profile.bestSynergy ? (
-                <div className="mt-2 flex items-center gap-3">
-                  <span className="flex shrink-0 -space-x-2">
-                    {profile.bestSynergy.members.map((member) => (
-                      <HeroAvatar
-                        key={member}
-                        name={member}
-                        size={32}
-                        rounded="rounded-md"
-                        className="rounded-md ring-2 ring-ink-900"
+            {MODES.map((mode) => {
+              const duel = mode === '1v1';
+              const worst = duel ? profile.worstEnemy1v1 : profile.worstEnemy2v2;
+              const best = duel ? profile.bestVictim1v1 : profile.bestVictim2v2;
+              const maps = details[mode].maps;
+              const favorite = maps[0] && referenceMaps.find(
+                (entry) => entry.mode === mode && mapKey(entry.name) === mapKey(maps[0].name),
+              );
+              return (
+                <section key={mode} className="min-w-0 space-y-2">
+                  <h4 className={`text-sm font-bold ${MODE_COLOR[mode]}`}>{MODE_LABEL[mode]}</h4>
+                  {details[mode].games ? (
+                    <>
+                      <OpponentCard
+                        title="Худший враг"
+                        hint="Кто чаще всего обыгрывает этого героя"
+                        opponent={worst}
+                        sibling={best}
+                        empty="Нет соперников с двумя матчами"
                       />
-                    ))}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-parch-100">
-                      {profile.bestSynergy.members.join(' + ')}
-                    </p>
-                    <p className="text-xs text-parch-500">
-                      {profile.bestSynergy.games} совместных матчей · винрейт{' '}
-                      <span className="font-semibold text-emerald-400">
-                        {formatPct(profile.bestSynergy.winRate)}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-2 text-xs text-parch-500">
-                  Нет достаточно сыгранных дуо в 2 vs 2
-                </p>
-              )}
-            </div>
+                      {best && best.name !== worst?.name ? (
+                        <OpponentCard
+                          title="Лучшая жертва"
+                          hint="Кого этот герой обыгрывает чаще всего"
+                          opponent={best}
+                          sibling={worst}
+                          empty="Нет соперников с двумя матчами"
+                        />
+                      ) : null}
+                      <OpponentList opponents={duel ? profile.opponents1v1 : profile.opponents2v2} />
+                      {maps.length > 0 ? (
+                        <div className="rounded-lg border border-ink-700 bg-ink-900 p-3">
+                          <p className="stat-label">Любимые поля</p>
+                          <ol className="mt-2 space-y-1.5">
+                            {maps.map((map, index) => (
+                              <li key={map.name} className="flex items-center justify-between gap-3 text-xs">
+                                {index === 0 && favorite?.image ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={favorite.image} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-lg object-cover" />
+                                ) : null}
+                                <span className="min-w-0 flex-1 truncate text-parch-200" title={map.name}>
+                                  {index === 0 && favorite ? favorite.name : map.name}
+                                </span>
+                                <span className="shrink-0 tabular-nums text-parch-400">Игр · {map.games}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
+                      ) : null}
+                    </>
+                  ) : <p className="text-sm text-parch-400">Нет матчей</p>}
+                  {!duel && details[mode].games > 0 ? (
+                    <div className="rounded-lg border border-ink-700 bg-ink-900 p-3">
+                      <p className="stat-label">Лучший союзник</p>
+                      {profile.bestSynergy ? (
+                        <div className="mt-2 flex items-center gap-3">
+                          <span className="flex shrink-0 -space-x-2">
+                            {profile.bestSynergy.members.map((member) => (
+                              <HeroAvatar
+                                key={member}
+                                name={member}
+                                size={32}
+                                rounded="rounded-md"
+                                className="rounded-md ring-2 ring-ink-900"
+                              />
+                            ))}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-parch-100">
+                              {profile.bestSynergy.members.join(' + ')}
+                            </p>
+                            <p className="text-xs text-parch-500">
+                              Игр вместе · {profile.bestSynergy.games} · Винрейт{' '}
+                              <span className="font-semibold text-emerald-400">
+                                {formatPct(profile.bestSynergy.winRate)}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-2 text-xs text-parch-500">
+                          Недостаточно совместных игр
+                        </p>
+                      )}
+                    </div>
+                  ) : null}
+                </section>
+              );
+            })}
           </div>
-
-          {/* Favourite battlefields — the full list, not only the top one. */}
-          {profile.topMaps.length > 0 ? (
-            <div className="rounded-lg border border-ink-700 bg-ink-900 p-3">
-              <p className="stat-label">Любимые поля</p>
-              <ul className="mt-2 space-y-1.5">
-                {profile.topMaps.slice(0, 6).map((map) => (
-                  <li key={map.name} className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 flex-1 truncate text-xs text-parch-200">
-                      {map.name}
-                    </span>
-                    <span className="shrink-0 text-xs tabular-nums text-parch-400">
-                      {map.games} игр
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          {/* Full matchup table, per mode */}
-          {profile.nemesis.length > 0 ? (
-            <details className="rounded-lg border border-ink-700 bg-ink-900 p-3">
-              <summary className="cursor-pointer text-xs font-semibold text-parch-300">
-                Все соперники ({profile.nemesis.length})
-              </summary>
-              <div className="mt-3 max-h-64 overflow-y-auto">
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-ink-700 text-left">
-                      <th className="stat-label py-1 pr-2">Соперник</th>
-                      <th className="stat-label py-1 pr-2 text-right">Матчей</th>
-                      <th className="stat-label py-1 pr-2 text-right">Побед</th>
-                      <th className="stat-label py-1 pr-2 text-right">Винрейт</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {profile.nemesis.map((opponent) => (
-                      <tr key={opponent.name} className="border-b border-ink-800/60">
-                        <td className="py-1 pr-2 text-parch-200">{opponent.name}</td>
-                        <td className="py-1 pr-2 text-right tabular-nums text-parch-400">
-                          {opponent.games}
-                        </td>
-                        <td className="py-1 pr-2 text-right tabular-nums text-parch-400">
-                          {opponent.wins}
-                        </td>
-                        <td
-                          className={`py-1 pr-2 text-right tabular-nums font-semibold ${
-                            opponent.winRate >= 0.5 ? 'text-emerald-400' : 'text-crimson-400'
-                          }`}
-                        >
-                          {formatPct(opponent.winRate)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          ) : null}
         </div>
       </div>
     </>
   );
 }
 
-/* ---------------------------------------------------------------------------
-   Player breakdown — who plays this hero
---------------------------------------------------------------------------- */
+const MODE_LABEL = { '1v1': '1 на 1', '2v2': '2 на 2' };
+const MODE_COLOR = { '1v1': 'text-azure-400', '2v2': 'text-violet-400' };
 
-/** One player's record with one hero. */
-export interface HeroPlayerStat {
-  /** Normalized key of the player. */
-  key: string;
-  /** Display name of the player. */
-  name: string;
-  /** Matches where this player piloted the hero. */
-  games: number;
-  wins: number;
-  losses: number;
-  /** Win rate over those matches. Always 0 when there are no games. */
-  winRate: number;
-}
-
-/**
- * Per-player record with one hero, computed from the match history.
- *
- * Every match of both modes is counted: a player gets one game for every
- * match they played on that hero. The counting mirrors the statistics engine
- * exactly — seats are grouped by player, so a dual-control player (two seats
- * of the same team) is counted once per match and still owns both of their
- * heroes.
- */
-export function heroPlayerStats(matches: Match[], heroName: string): HeroPlayerStat[] {
-  const heroKey = identityKey(heroName);
-  const buckets = new Map<
-    string,
-    { raw: string[]; games: number; wins: number; losses: number }
-  >();
-
-  for (const match of matches) {
-    if (!match.valid) continue;
-
-    const winning = winningSeats(match);
-
-    // Group the seats by player.
-    const groups = new Map<string, { seats: number[]; heroes: string[] }>();
-    match.players.forEach((player, seat) => {
-      if (!player || isPlaceholder(player)) return;
-      const key = identityKey(player);
-      let group = groups.get(key);
-      if (!group) {
-        group = { seats: [], heroes: [] };
-        groups.set(key, group);
-      }
-      group.seats.push(seat);
-      const hero = match.heroes[seat];
-      if (hero) group.heroes.push(hero);
-    });
-
-    for (const [key, group] of groups) {
-      // The player counts for this hero only when they sat at it.
-      if (!group.heroes.some((hero) => identityKey(hero) === heroKey)) continue;
-
-      let bucket = buckets.get(key);
-      if (!bucket) {
-        bucket = { raw: [], games: 0, wins: 0, losses: 0 };
-        buckets.set(key, bucket);
-      }
-      bucket.raw.push(match.players[group.seats[0]]);
-      bucket.games += 1;
-      if (seatWon(match, group.seats[0], winning)) bucket.wins += 1;
-      else bucket.losses += 1;
-    }
-  }
-
-  return [...buckets.entries()]
-    .map(([key, bucket]) => ({
-      key,
-      name: pickDisplayName(bucket.raw),
-      games: bucket.games,
-      wins: bucket.wins,
-      losses: bucket.losses,
-      winRate: bucket.games > 0 ? bucket.wins / bucket.games : 0,
-    }))
-    .sort(
-      (a, b) =>
-        b.games - a.games ||
-        b.winRate - a.winRate ||
-        b.wins - a.wins ||
-        a.name.localeCompare(b.name, 'ru'),
-    );
-}
-
-/**
- * The "who plays this hero" block of the hero modal.
- *
- * Two cards: the record of the leading player of this hero and the top-5
- * leaderboard. The leader is not a fixed name — it is the player with the
- * most games on this very hero, so the card always shows somebody real.
- *
- * When nobody has played the hero, an empty state is shown instead of a
- * fabricated player with zeroes.
- */
-function HeroPlayerBreakdown({
-  profile,
-  matches,
-}: {
-  profile: HeroProfile;
-  matches: Match[];
-}) {
-  const stats = useMemo(() => heroPlayerStats(matches, profile.name), [matches, profile.name]);
-
-  // `stats` is already sorted: games desc, win rate desc, wins desc, name.
-  const top = stats.slice(0, 5);
-  const leader = stats[0] ?? null;
-
+function ModeSummary({ mode, stats }: { mode: GameMode; stats: HeroDetails[GameMode] }) {
+  const leader = stats.players[0];
   return (
-    <section>
-      <p className="stat-label">Игроки на этом герое</p>
-
-      {leader ? (
+    <section className="min-w-0 rounded-xl border border-ink-700 bg-ink-900 p-3.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <h4 className={`text-base font-bold ${MODE_COLOR[mode]}`}>{MODE_LABEL[mode]}</h4>
+        {stats.games > 0 ? (
+          <span className="text-xs text-parch-400" title="Доля матчей этого формата с участием героя">
+            Пикрейт <b className="ml-1 tabular-nums text-parch-200">{formatPct(stats.pickRate)}</b>
+          </span>
+        ) : null}
+      </div>
+      {stats.games ? (
         <>
-          {/* The leading player of this hero */}
-          <div className="mt-2 rounded-lg border border-ink-700 bg-ink-900 p-3">
-            <div className="flex items-center gap-3">
-              <PlayerAvatar name={leader.name} size={36} rounded="rounded-lg" />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <PlayerLink
-                    name={leader.name}
-                    className="truncate text-sm font-semibold text-parch-100"
-                  />
-                  <Chip tone="gold" title="Больше всего игр на этом герое">
-                    Лидер по играм на герое
-                  </Chip>
-                </div>
-                <p className="mt-0.5 text-xs text-parch-500">
-                  {leader.games} игр на этом герое
-                </p>
-              </div>
-              <span
-                className={`shrink-0 text-lg font-bold tabular-nums ${
-                  leader.winRate >= 0.6
-                    ? 'text-emerald-400'
-                    : leader.winRate >= 0.45
-                      ? 'text-amber-400'
-                      : 'text-rose-400'
-                }`}
-              >
-                {formatPct(leader.winRate)}
-              </span>
+          <dl className="mt-3 grid grid-cols-[0.7fr_1fr_1.3fr_1.1fr] gap-1 text-center text-xs text-parch-400">
+            <div><dt>Игр</dt><dd className="mt-1 text-lg font-bold text-parch-100">{stats.games}</dd></div>
+            <div><dt>Побед</dt><dd className="mt-1 text-lg font-bold text-emerald-400">{stats.wins}</dd></div>
+            <div><dt>Поражений</dt><dd className="mt-1 text-lg font-bold text-crimson-400">{stats.losses}</dd></div>
+            <div><dt>Винрейт</dt><dd className="mt-1 text-lg font-bold text-gold-400">{formatPct(stats.winRate)}</dd></div>
+          </dl>
+          <WinRateBar value={stats.winRate} className="mt-2" />
+          {leader ? (
+            <div className="mt-3 flex items-center gap-2 text-xs">
+              <span className="shrink-0 text-parch-400">Лидер по играм</span>
+              <PlayerAvatar name={leader.name} size={22} />
+              <PlayerLink name={leader.name} className="truncate font-semibold text-parch-100" />
+              <span className="ml-auto shrink-0 tabular-nums text-gold-300">Игр · {leader.byMode[mode].games}</span>
             </div>
-
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <MiniStat stacked label="Игр" value={leader.games} />
-              <MiniStat stacked label="Побед" value={leader.wins} tone="text-emerald-400" />
-              <MiniStat stacked label="Поражений" value={leader.losses} tone="text-crimson-400" />
-              <MiniStat
-                stacked
-                label="Винрейт"
-                value={formatPct(leader.winRate)}
-                tone="text-gold-400"
-              />
-            </div>
-          </div>
-
-          {/* Top-5 leaderboard */}
-          <div className="mt-3 rounded-lg border border-ink-700 bg-ink-900 p-3">
-            <p className="stat-label">Топ-5 игроков на герое</p>
-            <ul className="mt-2 space-y-2">
-              {top.map((stat, index) => (
-                <TopPlayerRow key={stat.key} stat={stat} rank={index} />
-              ))}
-            </ul>
-          </div>
+          ) : null}
         </>
       ) : (
-        /* Nobody has played this hero — no fake player with zeroes. */
-        <div className="mt-2 rounded-lg border border-ink-700 bg-ink-900 px-3 py-4 text-center">
-          <p className="text-sm text-parch-400">Пока никто не играл этим героем</p>
-        </div>
+        <p className="py-4 text-sm text-parch-400">Нет матчей в этом формате</p>
       )}
     </section>
   );
 }
 
-/* ---------------------------------------------------------------------------
-   Top players of the hero
---------------------------------------------------------------------------- */
+function HeroPlayerBreakdown({ details }: { details: HeroDetails }) {
+  const [filter, setFilter] = useState<GameMode | 'all'>('all');
+  const [expanded, setExpanded] = useState(false);
+  const players = filter === 'all' ? details.players : details[filter].players;
+  const modes = filter === 'all' ? MODES : [filter];
+  const columns = filter === 'all'
+    ? 'md:grid-cols-[minmax(0,1fr)_1.35fr_1.35fr]'
+    : 'md:grid-cols-[minmax(0,1fr)_2fr]';
+
+  return (
+    <section>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold text-parch-100">Игроки на этом герое</h4>
+        <div role="group" aria-label="Формат матчей игроков" className="flex rounded-lg border border-ink-700 bg-ink-900 p-1">
+          {(['all', ...MODES] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => { setFilter(value); setExpanded(false); }}
+              className="cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold text-parch-400 hover:text-parch-100 aria-pressed:bg-ink-600 aria-pressed:text-parch-100"
+            >
+              {value === 'all' ? 'Сравнить' : MODE_LABEL[value]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="overflow-hidden rounded-xl border border-ink-700 bg-ink-900">
+        {players.length ? (
+          <>
+            <div aria-hidden className={`hidden items-center bg-ink-800/70 px-3 py-2 md:grid ${columns}`}>
+              <span className="text-xs text-parch-400">По числу игр ↓</span>
+              {modes.map((mode) => (
+                <div key={mode} className="border-l border-ink-600 text-center">
+                  <p className={`mb-1 text-sm font-bold ${MODE_COLOR[mode]}`}>{MODE_LABEL[mode]}</p>
+                  <MetricLabels />
+                </div>
+              ))}
+            </div>
+            <ol className="divide-y divide-ink-700">
+              {(expanded ? players : players.slice(0, 5)).map((player, index) => (
+                <li key={player.key} className={`grid items-center gap-y-1 px-3 py-2.5 hover:bg-white/[0.03] ${columns}`}>
+                  <div className="flex min-w-0 items-center gap-2 pr-2">
+                    <span className={`rounded-md border px-1.5 py-0.5 text-xs font-bold tabular-nums ${rankBadgeClass(index)}`}>
+                      #{index + 1}
+                    </span>
+                    <PlayerAvatar name={player.name} size={26} />
+                    <PlayerLink name={player.name} className="truncate text-sm font-medium text-parch-100" />
+                  </div>
+                  <div className="ml-14 mt-1 md:hidden" aria-hidden><MetricLabels /></div>
+                  {modes.map((mode) => (
+                    <PlayerMetrics key={mode} mode={mode} record={player.byMode[mode]} />
+                  ))}
+                </li>
+              ))}
+            </ol>
+            {players.length > 5 ? (
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}
+                className="w-full cursor-pointer border-t border-ink-700 py-2.5 text-xs font-semibold text-gold-300 hover:bg-ink-800"
+              >
+                {expanded ? 'Свернуть до пяти игроков' : `Показать всех игроков (${players.length})`}
+              </button>
+            ) : null}
+          </>
+        ) : (
+          <p className="p-4 text-center text-sm text-parch-400">Нет данных об игроках в этом формате</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const metricGrid = 'grid grid-cols-[0.8fr_0.9fr_1fr_1.4fr] items-center text-center';
+
+function MetricLabels() {
+  return (
+    <div className={`${metricGrid} text-[0.7rem] text-parch-400`}>
+      <span>Игр</span><span>Побед</span><span>Пораж.</span><span>Винрейт</span>
+    </div>
+  );
+}
+
+function PlayerMetrics({ mode, record }: { mode: GameMode; record: WinRecord }) {
+  return (
+    <div className="flex items-center text-xs font-semibold tabular-nums md:border-l md:border-ink-700 md:text-sm">
+      <span className={`w-14 md:sr-only ${MODE_COLOR[mode]}`}>{MODE_LABEL[mode]}</span>
+      {record.games ? (
+        <div className={`${metricGrid} flex-1`}>
+          <span><span className="sr-only">Игр </span>{record.games}</span>
+          <span className="text-emerald-400"><span className="sr-only">Побед </span>{record.wins}</span>
+          <span className="text-crimson-400"><span className="sr-only">Поражений </span>{record.losses}</span>
+          <span className={`mx-auto min-w-14 rounded-md border py-1 text-xs font-bold sm:min-w-16 ${winRateToneClass(record.winRate)}`}>
+            <span className="sr-only">Винрейт </span>{formatPct(record.winRate)}
+          </span>
+        </div>
+      ) : (
+        <span className="flex-1 text-center text-parch-500" title="Нет матчей">
+          <span aria-hidden>—</span><span className="sr-only">Нет матчей</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function OpponentList({ opponents }: { opponents: OpponentStat[] }) {
+  if (!opponents.length) return null;
+  return (
+    <details className="rounded-lg border border-ink-700 bg-ink-900 p-3">
+      <summary className="cursor-pointer text-xs font-semibold text-parch-300">
+        Все соперники ({opponents.length})
+      </summary>
+      <div className="mt-3 max-h-64 overflow-y-auto">
+        <table className="w-full text-right text-xs tabular-nums">
+          <thead className="text-parch-400">
+            <tr>
+              <th className="text-left">Соперник</th>
+              <th>Игр</th><th>Побед</th><th>Винрейт</th>
+            </tr>
+          </thead>
+          <tbody>
+            {opponents.map((opponent) => (
+              <tr key={opponent.name} className="border-t border-ink-700">
+                <td className="py-1.5 pr-1 text-left break-words">{opponent.name}</td>
+                <td>{opponent.games}</td>
+                <td className="text-emerald-400">{opponent.wins}</td>
+                <td className={opponent.winRate >= 0.5 ? 'text-emerald-400' : 'text-crimson-400'}>
+                  {formatPct(opponent.winRate)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
 
 /**
  * Rank badge styling: gold for the leader, silver for the runner-up, bronze
@@ -527,77 +405,6 @@ function winRateToneClass(winRate: number): string {
 }
 
 /**
- * One row of the "top-5 players" leaderboard.
- *
- * The row is a small elevated surface; the numbers live in separate,
- * fixed-width pills so that the columns line up down the whole list. On
- * narrow screens the pills wrap onto their own line under the name.
- */
-function TopPlayerRow({ stat, rank }: { stat: HeroPlayerStat; rank: number }) {
-  return (
-    <li
-      className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-xl border border-white/5 bg-white/[0.03] px-3.5 py-2.5 transition-colors hover:bg-white/[0.06]"
-    >
-      <span
-        className={`flex h-6 w-8 shrink-0 items-center justify-center rounded-lg border text-[0.7rem] font-bold tabular-nums ${rankBadgeClass(rank)}`}
-        title={`${rank + 1} место`}
-      >
-        #{rank + 1}
-      </span>
-
-      <PlayerAvatar name={stat.name} size={26} rounded="rounded-lg" />
-
-      <PlayerLink
-        name={stat.name}
-        className="min-w-0 flex-1 truncate text-sm font-medium text-parch-100"
-      />
-
-      {/* The metrics: fixed widths keep the columns aligned down the list. */}
-      <div className="flex w-full shrink-0 items-center justify-end gap-1 sm:w-auto">
-        <span
-          title="Всего игр на этом герое"
-          className="w-14 shrink-0 whitespace-nowrap rounded-lg bg-white/5 px-2 py-1 text-center text-xs font-medium tabular-nums text-slate-200 sm:w-16"
-        >
-          {stat.games} игр
-        </span>
-        <span
-          title="Победы"
-          className="w-14 shrink-0 whitespace-nowrap rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-center text-xs font-semibold tabular-nums text-emerald-400 sm:w-16"
-        >
-          {stat.wins} В
-        </span>
-        <span
-          title="Поражения"
-          className="w-14 shrink-0 whitespace-nowrap rounded-lg border border-rose-500/20 bg-rose-500/10 px-2 py-1 text-center text-xs font-semibold tabular-nums text-rose-400 sm:w-16"
-        >
-          {stat.losses} П
-        </span>
-
-        {/* Winrate + the win/loss proportion behind it. */}
-        <span className="flex w-14 shrink-0 flex-col items-center gap-1 sm:w-16">
-          <span
-            title="Винрейт на этом герое"
-            className={`w-full whitespace-nowrap rounded-lg border px-1 py-1 text-center text-xs font-bold tabular-nums ${winRateToneClass(stat.winRate)}`}
-          >
-            {formatPct(stat.winRate)}
-          </span>
-          <span
-            className="h-1.5 w-full overflow-hidden rounded-full bg-rose-500/25"
-            title={`${stat.wins} побед из ${stat.games} игр`}
-            aria-hidden
-          >
-            <span
-              className="block h-full rounded-full bg-emerald-400"
-              style={{ width: `${stat.winRate * 100}%` }}
-            />
-          </span>
-        </span>
-      </div>
-    </li>
-  );
-}
-
-/**
  * One nemesis / best-victim block.
  *
  * `sibling` is the opposite slot of the same mode (the best victim for a
@@ -614,8 +421,8 @@ function OpponentCard({
 }: {
   title: string;
   hint: string;
-  opponent: { name: string; image?: string | null; games: number; wins: number; winRate: number } | null;
-  sibling?: { name: string; image?: string | null; games: number; wins: number; winRate: number } | null;
+  opponent: OpponentStat | null;
+  sibling?: OpponentStat | null;
   empty: string;
 }) {
   const isOnlyOpponent = Boolean(opponent && sibling && opponent.name === sibling.name);
@@ -632,7 +439,7 @@ function OpponentCard({
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-parch-100">{opponent.name}</p>
               <p className="text-xs text-parch-500">
-                {opponent.games} матчей · {opponent.wins} побед
+                Игр · {opponent.games} · Побед · {opponent.wins}
               </p>
             </div>
             <span
@@ -653,25 +460,6 @@ function OpponentCard({
       ) : (
         <p className="mt-2 text-xs text-parch-500">{empty}</p>
       )}
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  tone,
-  hint,
-}: {
-  label: string;
-  value: React.ReactNode;
-  tone: string;
-  hint?: string;
-}) {
-  return (
-    <div className="rounded-lg border border-ink-700 bg-ink-900 p-3 text-center" title={hint}>
-      <p className="stat-label">{label}</p>
-      <p className={`mt-1 text-lg font-bold tabular-nums ${tone}`}>{value}</p>
     </div>
   );
 }

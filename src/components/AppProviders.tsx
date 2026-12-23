@@ -122,8 +122,10 @@ export function AppProviders({
           ? createPortal(
               <div className="relative" inert={Boolean(player && front !== 'hero')} style={{zIndex:front === 'hero' ? 63 : 62}}>
               <HeroModal
+                key={hero.name}
                 profile={hero}
                 matches={data.matches}
+                maps={data.reference.maps}
                 onClose={() => setSelectedHero(null)}
               />
               </div>,

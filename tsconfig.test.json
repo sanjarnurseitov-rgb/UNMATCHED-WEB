@@ -17,6 +17,6 @@
     "src/lib/faq-types.ts",
     "src/lib/normalize.ts",
     "src/lib/types.ts",
-    "scripts/faq-logic.test.ts"
+    "scripts/*.test.ts"
   ]
 }
