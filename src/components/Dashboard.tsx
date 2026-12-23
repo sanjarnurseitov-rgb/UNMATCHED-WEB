@@ -955,15 +955,19 @@ function DataQualityPanel({ stats }: { stats: AppData['stats'] }) {
   const consistency = stats.consistency;
   const heroMismatches = consistency.crossCheck.heroes.mismatches;
   const playerMismatches = consistency.crossCheck.players.mismatches;
+  const { available, rowDifferences } = consistency.crossCheck;
   const hasConsistencyIssues =
-    !consistency.heroTotalsOk || heroMismatches.length > 0 || playerMismatches.length > 0;
+    !consistency.heroTotalsOk || heroMismatches.length > 0 || playerMismatches.length > 0 ||
+    rowDifferences.length > 0;
+  const status = hasConsistencyIssues || hasIssues ? 'Нужна проверка'
+    : available ? 'Всё сходится' : 'Сверка недоступна';
 
   return (
     <Panel
       title="Качество данных"
       subtitle="Проверка агрегации и строки, обработанные особым образом"
-      action={<Chip tone={hasConsistencyIssues || hasIssues ? 'crimson' : 'emerald'}>
-        {hasConsistencyIssues || hasIssues ? 'Нужна проверка' : 'Всё сходится'}
+      action={<Chip tone={hasConsistencyIssues || hasIssues ? 'crimson' : available ? 'emerald' : 'neutral'}>
+        {status}
       </Chip>}
     >
       <div className="space-y-4 text-sm">
@@ -985,7 +989,7 @@ function DataQualityPanel({ stats }: { stats: AppData['stats'] }) {
               </span>
             </li>
 
-            {consistency.crossCheck.available ? (
+            {available ? (
               <>
                 <li className="flex flex-wrap items-center gap-2 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-xs">
                   {heroMismatches.length === 0 ? (
@@ -1017,6 +1021,36 @@ function DataQualityPanel({ stats }: { stats: AppData['stats'] }) {
                       : ' — расхождений нет.'}
                   </span>
                 </li>
+                {rowDifferences.length > 0 && (
+                  <li className="rounded-lg border border-crimson-600/30 bg-ink-900 p-3 text-xs">
+                    <details>
+                      <summary className="cursor-pointer font-semibold text-crimson-400">
+                        Матчи без совпадения по составу ({rowDifferences.length})
+                      </summary>
+                      <p className="mt-2 text-parch-400">
+                        Сравниваем режим, игроков и героев по местам. Если состав повторялся,
+                        указана одна из строк с этим составом.
+                      </p>
+                      <ul className="mt-2 max-h-64 divide-y divide-ink-700 overflow-y-auto">
+                        {rowDifferences.map((row) => {
+                          const tab = row.mode === '1v1' ? 'Матчи 1 на 1' : 'Матчи 2 на 2';
+                          const form = row.source === 'form';
+                          return (
+                            <li key={`${row.source}-${row.mode}-${row.rowNumber}`} className="py-2">
+                              <p className="font-semibold">
+                                {form ? 'Ответы на форму (3)' : tab}, строка {row.rowNumber}
+                              </p>
+                              <p>{row.players.map((name, i) => `${name} (${row.heroes[i]})`).join(' · ')}</p>
+                              <p className="text-parch-400">
+                                {form ? `Нет совпадения в «${tab}»` : 'Нет совпадения среди учтённых ответов формы'}
+                              </p>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </details>
+                  </li>
+                )}
                 {[...heroMismatches, ...playerMismatches].slice(0, 20).map((mismatch) => (
                   <li
                     key={`${mismatch.name}-${mismatch.sheet}`}

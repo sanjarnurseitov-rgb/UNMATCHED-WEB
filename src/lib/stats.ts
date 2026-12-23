@@ -1046,7 +1046,7 @@ export function computeStats(
       games2v2: hero.games2v2,
     }));
 
-  const crossCheck = buildCrossCheck(options.curated, heroes, players);
+  const crossCheck = buildCrossCheck(options.curated, heroes, players, matches);
 
   const sortedTimestamps = timestamps.sort();
 
@@ -1108,21 +1108,51 @@ export function computeStats(
 }
 
 /**
- * Compare the computed hero/player counts against the sheet's curated
- * per-mode match sheets.
- *
- * The curated sheets are a manual split of the same history, so any hero or
- * player whose count differs means one of the two copies is incomplete — a row
- * that never reached the form responses, or a row that was added to the
- * curated sheet only.
+ * Compare lineups independently of the sheet order and date formatting.
+ * Consume one occurrence at a time so repeated games are not deduplicated.
  */
+function compareLineups(matches: Match[], rows: CuratedAppearance[]) {
+  const differences: DashboardStats['consistency']['crossCheck']['rowDifferences'] = [];
+  const lineup = (row: CuratedAppearance) =>
+    JSON.stringify([row.mode, row.players.map(identityKey), row.heroes.map(identityKey)]);
+
+  // Prefer the same date for repeated lineups, but tolerate a control tab
+  // formatting the date differently. Dates never decide whether a game counts.
+  let form = matches.filter((match) => match.valid);
+  let controls = rows;
+  for (const includeDate of [true, false]) {
+    const key = (row: CuratedAppearance) => includeDate
+      ? lineup(row) + '|' + row.timestampRaw.trim().split(/\s+/)[0]
+      : lineup(row);
+    const remaining = new Map<string, CuratedAppearance[]>();
+    for (const row of controls) {
+      const id = key(row);
+      const group = remaining.get(id) ?? [];
+      group.push(row);
+      remaining.set(id, group);
+    }
+    form = form.filter((match) => !remaining.get(key(match))?.pop());
+    controls = Array.from(remaining.values()).flat();
+    if (!form.length || !controls.length) break;
+  }
+  for (const { mode, rowNumber, players, heroes } of form) {
+    differences.push({ source: 'form', mode, rowNumber, players, heroes });
+  }
+  for (const { mode, rowNumber, players, heroes } of controls) {
+    differences.push({ source: 'curated', mode, rowNumber, players, heroes });
+  }
+  return differences;
+}
+
 function buildCrossCheck(
   curated: { oneVsOne: CuratedAppearance[]; twoVsTwo: CuratedAppearance[] } | undefined,
   heroes: DetailedRecord[],
   players: DetailedRecord[],
+  matches: Match[],
 ): DashboardStats['consistency']['crossCheck'] {
   const empty = {
     available: false,
+    rowDifferences: [],
     heroes: {
       sheet: 0,
       app: 0,
@@ -1195,6 +1225,7 @@ function buildCrossCheck(
 
   return {
     available: true,
+    rowDifferences: compareLineups(matches, rows),
     heroes: compare(sheetHeroes, heroes),
     players: compare(sheetPlayers, players),
   };

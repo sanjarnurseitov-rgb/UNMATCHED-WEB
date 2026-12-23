@@ -12,7 +12,7 @@ import { identityKey, mapKey } from './normalize';
 import {
   getProvider,
   publicProvider,
-  readCuratedMatchesCached,
+  readMatchSheetsCached,
   readImagesCached,
   readListsCached,
   readMatchesCached,
@@ -160,11 +160,10 @@ export async function loadAppData(): Promise<AppData> {
   let curatedRows: { oneVsOne: string[][]; twoVsTwo: string[][] } = { oneVsOne: [], twoVsTwo: [] };
 
   try {
-    [matchRows, listRows, imageRows, curatedRows] = await Promise.all([
-      readMatchesCached(),
+    [[matchRows, curatedRows], listRows, imageRows] = await Promise.all([
+      readMatchSheetsCached(),
       readListsCached(),
       readImagesCached(),
-      readCuratedMatchesCached(),
     ]);
   } catch (error) {
     if (provider.kind !== 'api') throw error;

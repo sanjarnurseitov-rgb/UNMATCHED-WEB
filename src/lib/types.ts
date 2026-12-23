@@ -356,6 +356,14 @@ export interface ConsistencyReport {
   crossCheck: {
     /** False when the curated sheets could not be read (check skipped). */
     available: boolean;
+    /** Unmatched lineups in either source. Row numbers are local to that sheet. */
+    rowDifferences: Array<{
+      source: 'form' | 'curated';
+      mode: GameMode;
+      rowNumber: number;
+      players: string[];
+      heroes: string[];
+    }>;
     heroes: { sheet: number; app: number; mismatches: Array<{ name: string; sheet: number; app: number }> };
     players: { sheet: number; app: number; mismatches: Array<{ name: string; sheet: number; app: number }> };
   };

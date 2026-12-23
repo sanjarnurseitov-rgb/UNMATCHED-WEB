@@ -225,7 +225,7 @@ export function parseMatchesSheet(rows: string[][]): {
 /* ---------------------------------------------------------------------------
    Curated per-mode match sheets.
 
-   The sheet keeps two manually curated splits of the match history:
+   The sheet keeps two formula-based splits of the match history:
 
      «Матчи 1 на 1»  Дата | Режим | Игрок 1 | Герой 1 | Игрок 2 | Герой 2 |
                       Карта | Победитель | Комментарий
@@ -241,6 +241,9 @@ export function parseMatchesSheet(rows: string[][]): {
 
 /** One appearance of a hero/player in a curated sheet. */
 export interface CuratedAppearance {
+  /** Position in the mode sheet including its single header. */
+  rowNumber: number;
+  timestampRaw: string;
   mode: GameMode;
   /** Hero names in seat order. */
   heroes: string[];
@@ -259,11 +262,12 @@ function curatedColumn(row: string[], index: number): string {
  */
 export function parseCurated1v1(rows: string[][]): CuratedAppearance[] {
   const out: CuratedAppearance[] = [];
-  for (const row of rows.slice(1)) {
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i];
     const heroes = [curatedColumn(row, 3), curatedColumn(row, 5)];
     const players = [curatedColumn(row, 2), curatedColumn(row, 4)];
     if (!heroes.every(Boolean) || !players.every(Boolean)) continue;
-    out.push({ mode: '1v1', heroes, players });
+    out.push({ rowNumber: i + 1, timestampRaw: curatedColumn(row, 0), mode: '1v1', heroes, players });
   }
   return out;
 }
@@ -276,7 +280,8 @@ export function parseCurated1v1(rows: string[][]): CuratedAppearance[] {
  */
 export function parseCurated2v2(rows: string[][]): CuratedAppearance[] {
   const out: CuratedAppearance[] = [];
-  for (const row of rows.slice(1)) {
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i];
     const heroes = [
       curatedColumn(row, 4),
       curatedColumn(row, 6),
@@ -290,7 +295,7 @@ export function parseCurated2v2(rows: string[][]): CuratedAppearance[] {
       curatedColumn(row, 9),
     ];
     if (!heroes.every(Boolean) || !players.every(Boolean)) continue;
-    out.push({ mode: '2v2', heroes, players });
+    out.push({ rowNumber: i + 1, timestampRaw: curatedColumn(row, 0), mode: '2v2', heroes, players });
   }
   return out;
 }

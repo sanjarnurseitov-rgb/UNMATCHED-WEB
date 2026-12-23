@@ -376,15 +376,14 @@ export function readImagesCached(): Promise<string[][]> {
   return cached('images', () => getProvider().readImages());
 }
 
-/**
- * Curated per-mode match sheets. Cached like the other reads, and optional:
- * an unavailable tab simply yields empty arrays.
+/** Keep the inputs to one comparison on the same 20-second cache cycle.
+ * A separate FAQ read can warm the form cache without refreshing either split.
  */
-export function readCuratedMatchesCached(): Promise<{
-  oneVsOne: string[][];
-  twoVsTwo: string[][];
-}> {
-  return cached('curated', () => getProvider().readCuratedMatches());
+export function readMatchSheetsCached() {
+  const provider = getProvider();
+  return cached('matchSheets:' + provider.kind, () =>
+    Promise.all([provider.readMatches(), provider.readCuratedMatches()]),
+  );
 }
 
 /**
