@@ -11,8 +11,9 @@ import { writeFileSync } from 'node:fs';
 const SPREADSHEET_ID = process.env.SHEET_ID ?? '15IJy050me3WkkI2vYf10tMhCFCKF0dglRY_HaBF96vQ';
 const BASE = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv`;
 
-async function fetchTab(sheet, range) {
-  const url = `${BASE}&sheet=${encodeURIComponent(sheet)}&range=${encodeURIComponent(range)}`;
+async function fetchTab(sheet, range, headers) {
+  const url = `${BASE}&sheet=${encodeURIComponent(sheet)}&range=${encodeURIComponent(range)}` +
+    (headers === undefined ? '' : `&headers=${headers}`);
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${sheet}: HTTP ${res.status}`);
   const text = await res.text();
@@ -71,12 +72,13 @@ async function fetchOptionalTab(sheet, range) {
   }
 }
 
-const matches = await fetchTab('Ответы на форму (3)', 'A1:V1200');
+// Pin the header count so initial matches without a date stay in the data.
+const matches = await fetchTab('Ответы на форму (3)', 'A:V', 1);
 const lists = await fetchTab('PlayerList', 'A1:L400');
 const images = await fetchTab('IMAGES', 'A1:Z400');
 const curated = {
-  oneVsOne: await fetchTab('Матчи 1 на 1', 'A1:Z1200'),
-  twoVsTwo: await fetchTab('Матчи 2 на 2', 'A1:Z1200'),
+  oneVsOne: await fetchTab('Матчи 1 на 1', 'A:J', 1),
+  twoVsTwo: await fetchTab('Матчи 2 на 2', 'A:L', 1),
 };
 const faq = await fetchOptionalTab('FAQ', 'A1:M2000');
 const faqImages = await fetchOptionalTab('FAQ_IMAGES', 'A1:D2000');

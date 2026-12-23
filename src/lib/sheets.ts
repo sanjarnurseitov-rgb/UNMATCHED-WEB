@@ -33,7 +33,7 @@ export const DEFAULT_IMAGES_TAB = 'IMAGES';
 export const MATCHES_TAB_TITLE = 'Ответы на форму (3)';
 export const LISTS_TAB_TITLE = 'PlayerList';
 /**
- * Curated per-mode match lists. They are a manual split of the form responses
+ * Curated per-mode match lists. They are a formula-based split of the form responses
  * into a 1 vs 1 sheet and a 2 vs 2 sheet. The app does NOT use them as a data
  * source — it uses them as an independent cross-check, so a divergence
  * between the two is visible instead of silent.
@@ -160,9 +160,14 @@ async function fetchPublicCsv(gid: string): Promise<string[][]> {
  * tab name, which is exactly what is needed here.
  */
 async function fetchPublicCsvByTabName(tab: string, range?: string): Promise<string[][]> {
+  // The two match tabs have exactly one header. Auto-detection can fold
+  // leading undated matches into the header and lose them from the check.
+  const headerParam = tab === MATCHES_1V1_TAB_TITLE || tab === MATCHES_2V2_TAB_TITLE
+    ? '&headers=1'
+    : '';
   const url = `https://docs.google.com/spreadsheets/d/${spreadsheetId()}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(
     tab,
-  )}${range ? `&range=${encodeURIComponent(range)}` : ''}`;
+  )}${range ? `&range=${encodeURIComponent(range)}` : ''}${headerParam}`;
   const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) {
     throw new Error(`Google Sheets CSV export for tab "${tab}" failed (HTTP ${res.status}).`);
@@ -197,8 +202,8 @@ export const publicProvider: Provider = {
     const empty = { oneVsOne: [] as string[][], twoVsTwo: [] as string[][] };
     try {
       const [oneVsOne, twoVsTwo] = await Promise.all([
-        fetchPublicCsvByTabName(MATCHES_1V1_TAB_TITLE, 'A1:Z1200'),
-        fetchPublicCsvByTabName(MATCHES_2V2_TAB_TITLE, 'A1:Z1200'),
+        fetchPublicCsvByTabName(MATCHES_1V1_TAB_TITLE, 'A:J'),
+        fetchPublicCsvByTabName(MATCHES_2V2_TAB_TITLE, 'A:L'),
       ]);
       return { oneVsOne, twoVsTwo };
     } catch {
@@ -259,8 +264,8 @@ export const apiProvider: Provider = {
     const empty = { oneVsOne: [] as string[][], twoVsTwo: [] as string[][] };
     try {
       const [oneVsOne, twoVsTwo] = await Promise.all([
-        readRange(`'${MATCHES_1V1_TAB_TITLE}'!A1:Z1200`),
-        readRange(`'${MATCHES_2V2_TAB_TITLE}'!A1:Z1200`),
+        readRange(`'${MATCHES_1V1_TAB_TITLE}'!A:J`),
+        readRange(`'${MATCHES_2V2_TAB_TITLE}'!A:L`),
       ]);
       return { oneVsOne, twoVsTwo };
     } catch {
