@@ -91,14 +91,82 @@ export function EntityTable({
         </div>
       </div>
 
-      <div className="-mx-1 overflow-x-auto px-1">
-        {layout === 'split' ? (
+      {layout === 'split' ? (
+        <div className="@container">
+          <CompactSplitList filtered={filtered} onSelect={open} />
           <SplitTable filtered={filtered} kind={kind} onSelect={open} />
-        ) : (
+        </div>
+      ) : (
+        <div className="-mx-1 overflow-x-auto px-1">
           <PlayerCards filtered={filtered} matches={matches} onSelect={open} />
-        )}
-      </div>
+        </div>
+      )}
     </>
+  );
+}
+
+// Keep all four numbers aligned with the same labels in both rows.
+const modeGrid = 'grid grid-cols-[1.1fr_.8fr_1fr_1.1fr_1.35fr] items-center text-center';
+
+function ModeRow({ team, games, wins, losses, winRate }: {
+  team?: boolean;
+  games: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+}) {
+  return (
+    <span className={`${modeGrid} min-h-7 text-[13px] font-medium`}>
+      <span className={`text-left text-xs font-bold ${team ? 'text-gold-300' : 'text-azure-400'}`}>
+        {team ? '2 на 2' : '1 на 1'}
+      </span>
+      {games ? (
+        <>
+          <span>{games}</span>
+          <span className="text-emerald-400">{wins}</span>
+          <span className="text-crimson-400">{losses}</span>
+          <span className="font-bold">{formatPct(winRate)}</span>
+        </>
+      ) : (
+        <span className="col-span-4 text-xs text-parch-500">Нет игр</span>
+      )}
+    </span>
+  );
+}
+
+function CompactSplitList({
+  filtered,
+  onSelect,
+}: {
+  filtered: DetailedRecord[];
+  onSelect: (record: DetailedRecord) => void;
+}) {
+  return (
+    <div className="divide-y divide-ink-600/80 border-y border-ink-600/80 @min-[880px]:hidden">
+      {filtered.map((record, index) => (
+        <button
+          key={record.name}
+          type="button"
+          onClick={() => onSelect(record)}
+          className="block w-full cursor-pointer py-3 text-left text-parch-100 tabular-nums active:bg-ink-700/60 focus-visible:outline-gold-400"
+        >
+          <span className="mb-2 flex items-center gap-2">
+            <span aria-hidden="true"><Avatar name={record.name} image={record.image} /></span>
+            <span className="min-w-0 flex-1 text-sm font-semibold leading-tight [overflow-wrap:anywhere]">{record.name}</span>
+            <span className="text-xs text-parch-400">#{index + 1}</span>
+          </span>
+          <span className={`${modeGrid} text-[11px] text-parch-400`}>
+            <span className="text-left">Режим</span>
+            <span>Игр</span>
+            <span>Побед</span>
+            <span>Пораж.</span>
+            <span>Винрейт</span>
+          </span>
+          <ModeRow games={record.games1v1} wins={record.wins1v1} losses={record.losses1v1} winRate={record.winRate1v1} />
+          <ModeRow team games={record.games2v2} wins={record.wins2v2} losses={record.losses2v2} winRate={record.winRate2v2} />
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -125,7 +193,7 @@ function SplitTable({
   onSelect: (record: DetailedRecord) => void;
 }) {
   return (
-    <table className="w-full min-w-[880px] border-collapse text-sm">
+    <table className="hidden w-full border-collapse text-sm @min-[880px]:table">
       <thead>
         <tr className="border-b border-ink-700 text-left">
           <th className="stat-label py-2 pr-3" rowSpan={2}>
