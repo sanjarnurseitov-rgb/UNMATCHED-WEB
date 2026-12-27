@@ -21,6 +21,7 @@ const HOMEBREW_SUFFIX = /\(\s*фан\s*\)/i;
  * opponent was never recorded — it is a placeholder, not a player.
  */
 const PLACEHOLDER_VALUES = new Set([
+  'ноунейм1',
   'неизвестно',
   'не известно',
   'неизвестный',

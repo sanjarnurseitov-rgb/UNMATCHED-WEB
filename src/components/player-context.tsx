@@ -13,7 +13,7 @@
  * (`from './PlayerModal'`) keep working unchanged.
  */
 import { createContext, useContext } from 'react';
-import { identityKey } from '@/lib/normalize';
+import { isPlaceholder } from '@/lib/normalize';
 import { Avatar } from './ui';
 
 /* ---------------------------------------------------------------------------
@@ -72,7 +72,7 @@ export function PlayerAvatar({
   const src = image ?? playerImage(name);
 
   // An empty player slot renders the plain monogram and is not clickable.
-  if (!name.trim()) {
+  if (!name.trim() || isPlaceholder(name)) {
     return <Avatar name={name} image={src} size={size} rounded={rounded} />;
   }
 
@@ -102,7 +102,7 @@ export function PlayerLink({
 }) {
   const { openPlayer } = usePlayerModal();
 
-  if (!name.trim()) {
+  if (!name.trim() || isPlaceholder(name)) {
     return <span className={className}>{name}</span>;
   }
 

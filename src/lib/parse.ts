@@ -5,7 +5,7 @@
  * columns C..J, a 2v2 match fills columns K..V, and columns A (timestamp) and
  * B (mode) are shared by both.
  */
-import { canonicalName, identityKey, parseTimestamp } from './normalize';
+import { canonicalName, identityKey, isPlaceholder, parseTimestamp } from './normalize';
 import type { DualControl, GameMode, Match, Winner } from './types';
 
 export const MATCH_COLUMNS = {
@@ -67,6 +67,7 @@ function detectDualControl(
   team: 1 | 2,
 ): DualControl | null {
   if (!players[0] || !players[1]) return null;
+  if (isPlaceholder(players[0])) return null;
   if (identityKey(players[0]) !== identityKey(players[1])) return null;
   return {
     player: players[0],

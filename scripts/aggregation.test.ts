@@ -2,12 +2,36 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseCurated1v1, parseCurated2v2, parseMatchesSheet } from '../src/lib/parse';
 import { computeStats } from '../src/lib/stats';
+import { heroDetails } from '../src/lib/hero-details';
 
 const duel = ['', '1 vs 1', 'Фёдор', 'Чёрная Пантера', 'Саша', 'Алиса', 'Лес', 'Игрок 1'];
 const team = ['09.03.2024', '2 vs 2', 'Замок', 'Федор', 'Робин', 'Фёдор', 'Алиса',
   'Иван', 'Медуза', 'Саша', 'Малдун', 'Команда 2'];
 const formTeam = [...team.slice(0, 2), ...Array(8).fill(''), ...team.slice(2)];
 const reference = { players: [], heroes: [], maps: [] };
+
+test('a placeholder never earns player stats but its matches and heroes still count', () => {
+  const solo = [...duel];
+  solo[2] = 'НОУНЕЙМ1';
+  const pair = [...team];
+  pair[3] = 'Ноунейм1';
+  const row = [...pair.slice(0, 2), ...Array(8).fill(''), ...pair.slice(2)];
+  const stats = compare([solo, row, row, row], [solo], [pair, pair, pair]);
+  assert.deepEqual(stats.consistency.crossCheck.players, { sheet: 10, app: 10, mismatches: [] });
+  assert.equal(stats.totals.validMatches, 4);
+  assert.equal(stats.totals.uniquePlayers, 3);
+  assert.equal(stats.players.some(p => p.name.toLowerCase() === 'ноунейм1'), false);
+  assert.equal(stats.players.find(p => p.name === 'Саша')?.losses, 1);
+  assert.equal(stats.heroes.find(h => h.name === 'Чёрная Пантера')?.wins, 1);
+  assert.equal(stats.heroSynergies.length, 2);
+  assert.equal(stats.playerSynergies.length, 1);
+  assert.equal(stats.headToHead.some(p => [p.a, p.b].some(n => n.toLowerCase() === 'ноунейм1')), false);
+  const { matches } = parseMatchesSheet([[], solo, row]);
+  assert.equal(heroDetails(matches, 'Робин').players.length, 0);
+  const repeated = [...row];
+  repeated[13] = 'ноунейм1';
+  assert.equal(parseMatchesSheet([[], repeated]).matches[0].dualControl.length, 0);
+});
 
 function compare(form: string[][], duels: string[][], teams: string[][]) {
   const { matches, rejected } = parseMatchesSheet([['Отметка времени'], ...form]);

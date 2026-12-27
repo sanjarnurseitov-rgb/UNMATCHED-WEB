@@ -588,7 +588,7 @@ export function computeStats(
         // two heroes they controlled DO form a valid hero duo.
         if (
           team.players.length === 2 &&
-          team.players.every(Boolean) &&
+          team.players.every((player) => player && !isPlaceholder(player)) &&
           identityKey(team.players[0]) !== identityKey(team.players[1])
         ) {
           const { key, members } = pairKey(team.players[0], team.players[1]);
