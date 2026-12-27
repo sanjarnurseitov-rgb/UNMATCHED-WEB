@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Cinzel, Inter } from 'next/font/google';
 import { AppNav } from '@/components/AppNav';
 import './globals.css';
@@ -16,7 +16,11 @@ const inter = Inter({
   display: 'swap',
 });
 
+export const viewport: Viewport = { themeColor: '#0a0e1a' };
+
 export const metadata: Metadata = {
+  applicationName: 'Unmatched',
+  icons: { icon: '/unmatched-192.png', apple: '/unmatched-192.png' },
   title: 'Unmatched — статистика матчей',
   description:
     'Трекер матчей настольной игры Unmatched: винрейты игроков и героев, синергии, поля боя. Данные из Google Sheets.',
