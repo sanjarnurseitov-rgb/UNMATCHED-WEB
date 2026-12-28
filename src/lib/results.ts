@@ -86,3 +86,27 @@ export function latestByMode(matches: Match[]) {
   }
   return latest;
 }
+
+// The sheet stores local wall-clock dates. Keep midnight games on their original
+// day regardless of the server or viewer's time zone.
+export function matchDay(match: Match) {
+  if (!match.timestamp) return '';
+  const raw = match.timestampRaw.trim();
+  const parts = raw.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  if (parts) return [parts[1].padStart(2, '0'), parts[2].padStart(2, '0'), parts[3]].join('.');
+  return (raw.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? match.timestamp.slice(0, 10)).split('-').reverse().join('.');
+}
+
+export function latestDayMatches(matches: Match[]) {
+  const latest = latestByMode(matches);
+  const groups: Record<Match['mode'], Match[]> = { '1v1': [], '2v2': [] };
+  for (const mode of ['1v1', '2v2'] as const) {
+    const first = latest[mode];
+    if (!first) continue;
+    const day = matchDay(first);
+    groups[mode] = !day ? [first] : matches
+      .filter(m => m.mode === mode && m.valid && m.winner && matchDay(m) === day)
+      .sort((a, b) => matchRecency(b) - matchRecency(a) || b.rowNumber - a.rowNumber);
+  }
+  return groups;
+}

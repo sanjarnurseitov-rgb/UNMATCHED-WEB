@@ -194,3 +194,61 @@
 @media (min-width: 1024px) {
   .games { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 }
+
+/* Shared grid cell keeps the poster steady when names wrap differently. */
+.deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  touch-action: pan-y pinch-zoom;
+  --travel: 18px;
+}
+.deck[data-backward=true] { --travel: -18px; }
+.slide {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.slide[aria-hidden=true] { visibility: hidden; pointer-events: none; }
+.controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  color: #efcf92;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.controls span {
+  min-width: 62px;
+  text-align: center;
+}
+.controls button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font: 26px/1 Arial, sans-serif;
+  border-radius: 10px;
+  background: #181519;
+  border: 1px solid #e3a74945;
+  touch-action: manipulation;
+}
+.controls button:last-child { margin-left: 6px; }
+.controls button:hover, .controls button:focus-visible {
+  color: #ffdf97;
+  background: #402815;
+  border-color: #eabc69;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .slide[aria-hidden=false]:not(:only-child) {
+    animation: reveal .46s cubic-bezier(.2,.75,.25,1) both;
+  }
+}
+@keyframes reveal {
+  from { opacity: 0; transform: translateX(var(--travel)); }
+  to { opacity: 1; transform: translateX(0); }
+}
