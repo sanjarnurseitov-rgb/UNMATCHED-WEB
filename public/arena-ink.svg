@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" preserveAspectRatio="none">
+  <defs>
+    <filter id="smoke" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".013 .03" numOctaves="4" seed="27"/>
+      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.9 0 0 0 -1.05"/>
+    </filter>
+    <pattern id="ink" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <path fill="#040408" d="M0 0h2v7H0z"/>
+    </pattern>
+    <g id="cuts">
+      <path fill="#020307" d="M0 0h196L63 54l90-26L0 97l98-37L0 126zM0 175l115-93L0 146zM0 413l130-116L0 380zM51 440l194-135-106 94 67-29-87 70z"/>
+      <path fill="url(#ink)" d="M0 0h320L0 184zM0 340l172-43L0 440z"/>
+      <path fill="#000" d="M177 0h144l-63 16 24-12-111 30 68-24-96 18zM0 200l65-40-65 54z"/>
+    </g>
+    <g id="embers">
+      <path fill="#ff9a50" d="M14 64l15-12-12 13zM70 29l4-5-2 7zM112 48l7-9-5 10zM36 100l6-4-5 7zM135 55l13-11-11 11zM9 20l4-3-3 4zM99 110l10-9-9 11zM57 82l3-2-2 4z"/>
+      <path fill="#ffebae" d="M41 39l5-5-3 6zM88 85l9-7-7 8zM127 3l4-3-3 5zM58 18l9-8-7 9z"/>
+    </g>
+  </defs>
+  <path filter="url(#smoke)" opacity=".84" d="M0 0h800v440H0z"/>
+  <g opacity=".74"><use href="#cuts"/><use href="#cuts" transform="translate(800 440) rotate(180)"/></g>
+  <g opacity=".84">
+    <use href="#embers" transform="translate(258 6) scale(.84)"/>
+    <use href="#embers" transform="translate(391 34) scale(.68)"/>
+    <use href="#embers" transform="translate(330 213) scale(.76)"/>
+    <use href="#embers" transform="translate(102 299) scale(.76)"/>
+    <use href="#embers" transform="translate(644 222)"/>
+    <use href="#embers" transform="translate(565 -19) scale(.61)"/>
+    <use href="#embers" transform="translate(3 88) scale(.64)"/>
+  </g>
+</svg>
