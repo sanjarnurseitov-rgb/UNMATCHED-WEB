@@ -98,3 +98,12 @@ test('identical lineups keep the dated game paired when the undated one was drop
   const check = compare([duel, dated], [control], []).consistency.crossCheck;
   assert.deepEqual(check.rowDifferences.map((r) => r.rowNumber), [2]);
 });
+
+test('Календарная шкала сохраняет месяцы без партий и смену года', () => {
+  const rows = ['11.02.2026', '11.12.2025', '15.12.2025'].map(date => [date, ...duel.slice(1)]);
+  const { matches } = parseMatchesSheet([[], ...rows]);
+  const stats = computeStats(matches, reference);
+  assert.deepEqual(stats.timeline.map(m => [m.month, m.matches]), [
+    ['дек 2025', 2], ['янв 2026', 0], ['фев 2026', 1],
+  ]);
+});

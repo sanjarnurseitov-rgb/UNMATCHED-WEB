@@ -175,10 +175,25 @@ function monthKey(iso: string): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+// Preserve real calendar distances even when no games were logged in a month.
+function monthlySeries(buckets: Map<string, Omit<DashboardStats['timeline'][number], 'month'>>) {
+  const keys = [...buckets.keys()].sort();
+  if (!keys.length) return [];
+  const cursor = new Date(keys[0] + '-01T00:00:00Z');
+  const last = keys[keys.length - 1];
+  const rows: DashboardStats['timeline'] = [];
+  for (let key = keys[0]; key <= last; key = monthKey(cursor.toISOString())) {
+    const totals = buckets.get(key) ?? { matches: 0, matches1v1: 0, matches2v2: 0, wins: 0, losses: 0 };
+    rows.push({ ...totals, month: monthLabel(key) });
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+  return rows;
+}
+
 function monthLabel(key: string): string {
   const [year, month] = key.split('-');
   const names = [
-    'янв', 'фев', 'мар', 'апр', 'мая', 'июн',
+    'янв', 'фев', 'мар', 'апр', 'май', 'июн',
     'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
   ];
   return `${names[Number(month) - 1]} ${year}`;
@@ -1086,9 +1101,7 @@ export function computeStats(
       }))
       .sort((a, b) => b.games - a.games || b.wins - a.wins)
       .slice(0, 12),
-    timeline: [...timelineAgg.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([key, agg]) => ({ ...agg, month: monthLabel(key) })),
+    timeline: monthlySeries(timelineAgg),
     modeSplit: [
       { mode: '1v1' as GameMode, matches: modeCounts['1v1'] },
       { mode: '2v2' as GameMode, matches: modeCounts['2v2'] },

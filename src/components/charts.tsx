@@ -5,11 +5,8 @@ import {
   BarChart,
   Cell,
   LabelList,
-  Legend,
   Line,
   LineChart,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -20,8 +17,6 @@ import { formatPct } from './ui';
 const GOLD = 'var(--color-gold-400)';
 const EMERALD = 'var(--color-emerald-400)';
 const CRIMSON = 'var(--color-crimson-400)';
-const AZURE = 'var(--color-azure-400)';
-const VIOLET = 'var(--color-violet-400)';
 
 type TooltipEntry = {
   name?: string;
@@ -71,88 +66,6 @@ function DarkTooltip({
         );
       })}
     </div>
-  );
-}
-
-/**
- * Matches per month, split by mode.
- *
- * Two lines only — "1 vs 1" and "2 vs 2" — in strongly contrasting colours
- * (azure vs gold) so the two series stay readable even on small screens.
- */
-export function MatchesTimeline({
-  data,
-}: {
-  data: Array<{ month: string; matches1v1: number; matches2v2: number }>;
-}) {
-  if (data.length === 0) return <p className="py-8 text-center text-sm text-parch-500">Нет данных</p>;
-  return (
-    <ResponsiveContainer width="100%" height={280}>
-      <LineChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-        <XAxis dataKey="month" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />
-        <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
-        <Tooltip
-          content={<DarkTooltip format={(value, name) => `${value} ${name === '1 vs 1' ? 'матч. 1x1' : 'матч. 2x2'}`} />}
-          cursor={{ stroke: 'rgba(217,160,60,0.25)' }}
-        />
-        <Legend
-          iconType="circle"
-          wrapperStyle={{ fontSize: 11, color: 'var(--color-parch-500)', paddingTop: 6 }}
-        />
-        <Line
-          type="monotone"
-          dataKey="matches1v1"
-          name="1 vs 1"
-          stroke={AZURE}
-          strokeWidth={2.5}
-          dot={{ r: 2, fill: AZURE, strokeWidth: 0 }}
-          activeDot={{ r: 4 }}
-        />
-        <Line
-          type="monotone"
-          dataKey="matches2v2"
-          name="2 vs 2"
-          stroke={GOLD}
-          strokeWidth={2.5}
-          dot={{ r: 2, fill: GOLD, strokeWidth: 0 }}
-          activeDot={{ r: 4 }}
-        />
-      </LineChart>
-    </ResponsiveContainer>
-  );
-}
-
-/** 1v1 vs 2v2 split. */
-export function ModeSplitChart({
-  data,
-}: {
-  data: Array<{ mode: string; matches: number }>;
-}) {
-  const colors = [AZURE, VIOLET];
-  return (
-    <ResponsiveContainer width="100%" height={240}>
-      <PieChart>
-        <Pie
-          data={data.map((d) => ({ ...d, name: d.mode === '1v1' ? '1 vs 1' : '2 vs 2' }))}
-          dataKey="matches"
-          nameKey="name"
-          innerRadius="58%"
-          outerRadius="82%"
-          paddingAngle={3}
-          stroke="var(--color-ink-900)"
-          strokeWidth={3}
-        >
-          {data.map((_, index) => (
-            <Cell key={index} fill={colors[index % colors.length]} />
-          ))}
-        </Pie>
-        <Tooltip content={<DarkTooltip />} />
-        <Legend
-          iconType="circle"
-          wrapperStyle={{ fontSize: 11, color: 'var(--color-parch-500)' }}
-        />
-      </PieChart>
-    </ResponsiveContainer>
   );
 }
 

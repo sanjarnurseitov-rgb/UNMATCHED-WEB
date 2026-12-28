@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { MatchesTimeline, ModeSplitChart, WinRateRanking } from './charts';
+import { MatchesTimeline } from './MatchesTimeline';
+import { WinRateRanking } from './charts';
 import { EntityTable } from './EntityTable';
 import { LatestMatches } from './LatestMatches';
 import { HeroAvatar } from './HeroModal';
@@ -450,19 +451,7 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
         />
       </div>
 
-      {/* Timeline + mode split */}
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Panel
-          title="Активность по месяцам"
-          subtitle="Сколько матчей сыграно в 1 vs 1 и в 2 vs 2"
-          className="xl:col-span-2"
-        >
-          <MatchesTimeline data={stats.timeline} />
-        </Panel>
-        <Panel title="Режимы игры" subtitle="1 vs 1 против 2 vs 2">
-          <ModeSplitChart data={stats.modeSplit} />
-        </Panel>
-      </div>
+      <MatchesTimeline data={stats.timeline} />
 
       {/* Rankings */}
       <div className="grid gap-4 xl:grid-cols-2">
