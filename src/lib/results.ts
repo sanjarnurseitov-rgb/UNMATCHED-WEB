@@ -72,3 +72,17 @@ export function matchRecency(match: Match): number {
   // Rows entered later in the sheet are newer.
   return match.rowNumber;
 }
+
+/** Use sheet order for games with the same timestamp. */
+export function latestByMode(matches: Match[]) {
+  const latest: Partial<Record<Match['mode'], Match>> = {};
+  for (const match of matches) {
+    if (!match.valid || !match.winner) continue;
+    const prev = latest[match.mode];
+    if (!prev || matchRecency(match) > matchRecency(prev) ||
+      (matchRecency(match) === matchRecency(prev) && match.rowNumber > prev.rowNumber)) {
+      latest[match.mode] = match;
+    }
+  }
+  return latest;
+}

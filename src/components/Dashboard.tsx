@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { MatchesTimeline, ModeSplitChart, WinRateRanking } from './charts';
 import { EntityTable } from './EntityTable';
+import { LatestMatches } from './LatestMatches';
 import { HeroAvatar } from './HeroModal';
 import { PlayerAvatar, PlayerLink } from './PlayerModal';
 import {
@@ -207,7 +208,7 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
   return (
     <div className="space-y-6">
       {/* KPI row */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4 max-sm:[&>div]:p-3 max-sm:[&>div]:[overflow-wrap:anywhere]">
         {/* Total matches, split by mode */}
         <StatCard
           label="Всего матчей"
@@ -262,7 +263,7 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
           accent="emerald"
         >
           {bestPlayer ? (
-            <div className="mt-2 grid grid-cols-2 gap-2">
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <ModeSplit
                 label="1 vs 1"
                 games={bestPlayer.games1v1}
@@ -300,7 +301,7 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
           accent="violet"
         >
           {stats.mostPlayedHero ? (
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <ModeSplit
                 label="1 vs 1"
                 games={stats.mostPlayedHero.games1v1}
@@ -318,6 +319,7 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
         </StatCard>
 
         <StatCard
+          className="col-span-2 xl:col-span-1"
           label="Самое популярное поле"
           value={stats.mostPopularMap?.name ?? '—'}
           sub={stats.mostPopularMap ? `${stats.mostPopularMap.games} матчей` : undefined}
@@ -362,9 +364,9 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
           label="Уникальные игроки и герои"
           value={null}
           accent="gold"
-          className="lg:col-span-3"
+          className="col-span-2 xl:col-span-3"
         >
-          <div className="mt-1 grid flex-1 auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="mt-1 grid flex-1 grid-cols-2 auto-rows-fr gap-1.5 sm:grid-cols-3 sm:gap-2 xl:grid-cols-6">
             <MiniStat
               stacked
               roomy
@@ -415,6 +417,8 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
         </StatCard>
       </div>
 
+      <LatestMatches data={data} />
+
       <TopMapsSection stats={stats} />
 
       {stats.totals.dualControlMatches > 0 ? (
@@ -429,7 +433,7 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
       ) : null}
 
       {/* Best pair callouts */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SynergyCallout
           title="Лучшая синергия героев · 2 vs 2"
           pair={bestHeroPair}
@@ -517,13 +521,13 @@ function ModeSplit({
   color: string;
 }) {
   return (
-    <div className="rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-2">
+    <div className="rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-2 max-sm:px-1.5 max-sm:py-1.5">
       <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-parch-400">
         <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: color }} />
         {label}
       </p>
-      <p className="mt-1 text-base font-bold tabular-nums text-parch-100">{games} игр</p>
-      <p className="mt-0.5 text-sm tabular-nums" style={{ color }}>
+      <p className="mt-1 text-base font-bold tabular-nums text-parch-100 max-sm:text-sm">{games} игр</p>
+      <p className="mt-0.5 text-sm tabular-nums max-sm:text-xs" style={{ color }}>
         винрейт {formatPct(winRate)}
       </p>
     </div>
@@ -636,7 +640,7 @@ function SynergyCallout({
             ))}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-[family-name:var(--font-display)] text-lg font-bold text-parch-100">
+            <p className="[overflow-wrap:anywhere] font-[family-name:var(--font-display)] text-base font-bold text-parch-100 sm:text-lg">
               {pair.members.join('  +  ')}
             </p>
             <p className="mt-0.5 text-xs text-parch-500">
@@ -1130,7 +1134,7 @@ function RecentMatches({ data, limit = 14 }: { data: AppData; limit?: number }) 
   if (recent.length === 0) return <EmptyState message="Нет матчей" />;
 
   return (
-    <ul className="grid gap-2.5 md:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
       {recent.map((match) => (
         <li
           key={match.id}
@@ -1154,7 +1158,7 @@ function RecentMatches({ data, limit = 14 }: { data: AppData; limit?: number }) 
           </div>
 
           {/* Both sides */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-[400px]:flex-col max-[400px]:items-stretch max-[400px]:text-center">
             <MatchSide match={match} team={1} />
             <span className="shrink-0 text-[0.65rem] font-semibold uppercase tracking-wide text-parch-600">
               против

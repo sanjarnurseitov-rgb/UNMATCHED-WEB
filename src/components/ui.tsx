@@ -261,21 +261,21 @@ export function MiniStat({
     return (
       <div
         className={`flex flex-col justify-center rounded-lg border border-ink-700 bg-ink-900/70 ${
-          roomy ? 'min-h-[96px] px-4 py-3.5' : 'px-3 py-2'
+          roomy ? 'min-w-0 px-2 py-1.5 sm:px-3 sm:py-2 xl:min-h-[96px]' : 'px-3 py-2'
         }`}
         title={hint}
       >
         <p
           className={
             roomy
-              ? 'line-clamp-2 text-sm leading-snug text-parch-400'
+              ? 'text-xs leading-tight text-parch-400 sm:text-sm'
               : 'truncate text-xs text-parch-400'
           }
         >
           {label}
         </p>
         <p
-          className={`${roomy ? 'mt-4 text-3xl' : 'mt-1 text-xl'} font-bold tabular-nums ${tone}`}
+          className={`${roomy ? 'mt-1 text-xl leading-tight sm:text-2xl xl:mt-4 xl:text-3xl' : 'mt-1 text-xl'} font-bold tabular-nums ${tone}`}
         >
           {value}
         </p>
