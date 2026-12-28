@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { identityKey } from '@/lib/normalize';
+import { PlayerBadges } from './PlayerAwards';
 import { dualControlStats } from '@/lib/dual-control';
 import { Avatar, formatPct } from './ui';
 import { HeroAvatar, useHeroModal } from './HeroModal';
@@ -304,8 +305,8 @@ function PlayerCards({filtered,matches,onSelect}:{
         className="group min-w-0 rounded-2xl border border-ink-500/80 bg-gradient-to-br from-ink-800 to-ink-950 p-3 text-left tabular-nums transition-colors hover:border-gold-400 focus-visible:outline-gold-300 sm:p-4">
         <span className="flex items-center gap-2.5">
           <Avatar name={r.name} image={r.image} size={44} rounded="rounded-xl"/>
-          <span className="min-w-0 flex-1">
-            <span className="block text-lg font-bold leading-tight text-parch-100 group-hover:text-gold-300 [overflow-wrap:anywhere]">{r.name}</span>
+          <span className="min-w-0 flex-1" style={{container:"player-name / inline-size"}}>
+            <span className="block text-lg font-bold leading-tight text-parch-100 group-hover:text-gold-300 [overflow-wrap:anywhere]">{r.name}<PlayerBadges player={r} /></span>
             <span className="text-sm text-parch-400">Партий {r.games}</span>
           </span>
           <span className="text-right">

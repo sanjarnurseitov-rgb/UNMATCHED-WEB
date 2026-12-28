@@ -15,6 +15,7 @@
  *      2 vs 2 game is never mixed up with the two opponents.
  *   3. "Любимые герои" and "Любимые поля"
  */
+import { PlayerAwards } from './PlayerAwards';
 import { dualControlStats } from '@/lib/dual-control';
 import { useMemo } from 'react';
 import { identityKey, isPlaceholder } from '@/lib/normalize';
@@ -264,7 +265,7 @@ export function PlayerModal({
             </div>
           </div>
 
-          {/* Recent matches — placed before the favourite hero/map sections. */}
+          <PlayerAwards key={record.name} player={record} />
           <section>
             <p className="stat-label">Последние {recent.length} матчей</p>
             {recent.length === 0 ? (

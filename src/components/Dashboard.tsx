@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react';
 import { MatchesTimeline } from './MatchesTimeline';
 import { WinRateRanking } from './charts';
 import { EntityTable } from './EntityTable';
+import { PlayerBadges } from './PlayerAwards';
+import { leadingPair, pairThresholds, type PairThreshold } from '@/lib/player-awards';
 import { LatestMatches } from './LatestMatches';
 import { HeroAvatar } from './HeroModal';
 import { PlayerAvatar, PlayerLink } from './PlayerModal';
@@ -198,7 +200,8 @@ function DashboardHeader({
 
 function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
   const bestHeroPair = stats.bestHeroSynergy[0] ?? null;
-  const bestPlayerPair = stats.bestPlayerSynergy[0] ?? null;
+  const [threshold, setThreshold] = useState<PairThreshold>(3);
+  const bestPlayerPair = leadingPair(stats.playerSynergies, threshold);
 
   // "Самый активный игрок" — most games played.
   const mostActive = stats.players[0] ?? null;
@@ -229,7 +232,7 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
         {/* Replaces the old "общий винрейт" card, which was always ~50 %. */}
         <StatCard
           label="Самый активный игрок"
-          value={mostActive ? <PlayerLink name={mostActive.name} /> : '—'}
+          value={mostActive ? <span className="block" style={{container:"player-name / inline-size"}}><PlayerLink name={mostActive.name} /><PlayerBadges player={mostActive} /></span> : '—'}
           sub={mostActive ? `${mostActive.games} матчей · винрейт ${formatPct(mostActive.winRate)}` : undefined}
           accent="violet"
         >
@@ -255,7 +258,7 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
 
         <StatCard
           label="Лучший игрок по винрейту"
-          value={bestPlayer ? <PlayerLink name={bestPlayer.name} /> : '—'}
+          value={bestPlayer ? <span className="block" style={{container:"player-name / inline-size"}}><PlayerLink name={bestPlayer.name} /><PlayerBadges player={bestPlayer} /></span> : '—'}
           sub={
             bestPlayer
               ? `винрейт ${formatPct(bestPlayer.winRate)} · ${bestPlayer.games} матчей`
@@ -319,6 +322,11 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
           ) : null}
         </StatCard>
 
+      </div>
+
+      <LatestMatches data={data} />
+
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4 max-sm:[&>div]:p-3 max-sm:[&>div]:[overflow-wrap:anywhere]">
         <StatCard
           className="col-span-2 xl:col-span-1"
           label="Самое популярное поле"
@@ -418,20 +426,7 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
         </StatCard>
       </div>
 
-      <LatestMatches data={data} />
-
       <TopMapsSection stats={stats} />
-
-      {stats.totals.dualControlMatches > 0 ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-violet-500/35 bg-violet-500/8 px-4 py-3">
-          <Chip tone="violet">1 игрок · 2 героя</Chip>
-          <p className="text-xs text-parch-400">
-            В <b className="text-violet-400">{stats.totals.dualControlMatches}</b> матчах один
-            игрок вёл сразу двух героев против двух соперников. Такой матч засчитывается игроку
-            один раз, а оба героя засчитываются за него.
-          </p>
-        </div>
-      ) : null}
 
       {/* Best pair callouts */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -445,6 +440,7 @@ function Overview({ data, stats }: { data: AppData; stats: AppData['stats'] }) {
         <SynergyCallout
           title="Лучшая синергия игроков · 2 vs 2"
           pair={bestPlayerPair}
+          selection={{threshold, setThreshold}}
           images={Object.fromEntries(
             data.reference.players.map((p) => [p.name, p.image ?? null]),
           )}
@@ -603,23 +599,39 @@ function TopMapsSection({ stats }: { stats: AppData['stats'] }) {
 /* -------------------------------------------------------------------------- */
 
 function SynergyCallout({
+  selection,
   title,
   pair,
   images,
 }: {
   title: string;
+  selection?: { threshold: PairThreshold; setThreshold: (value: PairThreshold) => void };
   pair: PairSynergy | null;
   images: Record<string, string | null>;
 }) {
+  const MemberAvatar = selection ? PlayerAvatar : HeroAvatar;
   return (
-    <Panel title={title} subtitle="Пара с лучшим винрейтом (минимум 3 матча)">
+    <Panel title={title} subtitle={selection?.threshold === 'max'
+      ? 'Больше всего совместных партий. При равенстве решает винрейт'
+      : 'Лучший винрейт · минимум партий — ' + (selection?.threshold ?? 3)}>
+      {selection && (
+        <div className="mb-4 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 rounded-lg bg-ink-950/70 p-1" role="group" aria-label="Совместные партии игроков">
+          {pairThresholds.map(value => (
+            <button key={value} type="button" aria-pressed={selection.threshold === value}
+              onClick={() => selection.setThreshold(value)}
+              className="rounded-md border border-transparent px-1 py-2 text-xs font-semibold whitespace-nowrap text-parch-300 hover:text-gold-300 aria-pressed:border-gold-400/40 aria-pressed:bg-gold-400/15 aria-pressed:text-gold-300 sm:px-3">
+              {value === 'max' ? 'Максимум' : 'От ' + value}
+            </button>
+          ))}
+        </div>
+      )}
       {!pair ? (
         <EmptyState message="Недостаточно данных для расчёта синергий" />
       ) : (
         <div className="flex items-center gap-4">
           <div className="flex -space-x-3">
             {pair.members.map((name) => (
-              <HeroAvatar
+              <MemberAvatar
                 key={name}
                 name={name}
                 image={images[name] ?? null}
@@ -630,10 +642,10 @@ function SynergyCallout({
           </div>
           <div className="min-w-0 flex-1">
             <p className="[overflow-wrap:anywhere] font-[family-name:var(--font-display)] text-base font-bold text-parch-100 sm:text-lg">
-              {pair.members.join('  +  ')}
+              {selection ? <><PlayerLink name={pair.members[0]} /> + <PlayerLink name={pair.members[1]} /></> : pair.members.join(' + ')}
             </p>
             <p className="mt-0.5 text-xs text-parch-500">
-              {pair.games} совместных матчей · {pair.wins} побед
+              Совместных партий {pair.games} · Побед {pair.wins}
             </p>
             <div className="mt-2 flex items-center gap-2">
               <WinRateBar value={pair.winRate} className="flex-1" />
